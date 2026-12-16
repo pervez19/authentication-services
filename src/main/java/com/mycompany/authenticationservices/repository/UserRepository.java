@@ -1,5 +1,9 @@
 package com.mycompany.authenticationservices.repository;
 
+import com.mycompany.authenticationservices.enums.RoleEnum;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -21,4 +25,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 	Optional<UserEntity> findByEmailIgnoreCaseAndIdNot(String email, Long id);
 
 	List<UserEntity> findByAccountId(String accountId);
+
+	Page<UserEntity> findByAccountId(String accountId, Pageable pageable);
+
+	Optional<UserEntity> findByIdAndAccountId(Long id, String accountId);
+
+	boolean existsByRoles_Id(Long roleId);
+
+	long countByAccountIdAndRoles_Code(String accountId, RoleEnum code);
 }

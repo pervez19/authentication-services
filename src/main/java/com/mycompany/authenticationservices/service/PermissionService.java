@@ -8,6 +8,7 @@ import com.mycompany.authenticationservices.entity.PermissionEntity;
 import java.util.List;
 import java.util.Set;
 
+/** Permissions of the signed-in user's account. */
 public interface PermissionService {
     PermissionEntity getPermissionById(Long id);
 
@@ -18,4 +19,7 @@ public interface PermissionService {
     PermissionDTO update(PermissionDTO permissionDTO);
 
     void delete(Long id);
+
+    /** Gives a new account its own copy of every template permission. */
+    Set<PermissionEntity> createDefaultPermissions(String accountId);
 }

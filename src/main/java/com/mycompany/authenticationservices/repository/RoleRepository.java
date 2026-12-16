@@ -1,13 +1,25 @@
 package com.mycompany.authenticationservices.repository;
 
 import com.mycompany.authenticationservices.entity.RoleEntity;
-import com.mycompany.authenticationservices.enums.RoleEnum;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
+// Every lookup is scoped to an account: roles of one account are invisible to another.
 public interface RoleRepository extends JpaRepository<RoleEntity,Long> {
-    Optional<RoleEntity> findByCode(RoleEnum roleName);
+    Optional<RoleEntity> findByIdAndAccountId(Long id, String accountId);
 
-    Optional<RoleEntity> findByCodeAndIdNot(RoleEnum name, long id);
+    List<RoleEntity> findAllByAccountId(String accountId);
+
+    List<RoleEntity> findAllByIdInAndAccountId(Collection<Long> ids, String accountId);
+
+    List<RoleEntity> findAllByAccountIdAndIsDefaultTrue(String accountId);
+
+    List<RoleEntity> findAllByPermissions_Id(Long permissionId);
+
+    boolean existsByAccountIdAndNameIgnoreCase(String accountId, String name);
+
+    boolean existsByAccountIdAndNameIgnoreCaseAndIdNot(String accountId, String name, Long id);
 }

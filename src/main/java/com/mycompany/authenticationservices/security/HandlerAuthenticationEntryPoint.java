@@ -8,14 +8,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.Date;
 import java.util.Map;
 
 public class HandlerAuthenticationEntryPoint implements AuthenticationEntryPoint {
-    public static final Instant TIMESTAMP = LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant();
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
@@ -25,7 +20,7 @@ public class HandlerAuthenticationEntryPoint implements AuthenticationEntryPoint
                 "status","error",
                 "code", HttpServletResponse.SC_UNAUTHORIZED,
                 "message", authException.getMessage(),
-                "timestamp",TIMESTAMP
+                "timestamp",System.currentTimeMillis()
         );
 
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

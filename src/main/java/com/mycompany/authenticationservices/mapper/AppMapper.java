@@ -15,6 +15,7 @@ public class AppMapper {
         var userDTO = new UserDTO();
         BeanUtils.copyProperties(userEntity, userDTO);
         userDTO.setRoles(userEntity.getRoles().stream().map(roleEntity -> roleEntity.getCode()).toList());
+        userDTO.setRoleIds(userEntity.getRoles().stream().map(RoleEntity::getId).toList());
         return userDTO;
     }
 
@@ -76,29 +77,15 @@ public class AppMapper {
     }
 
 
-    public AddressEntity addressDtoToEntity(AddressDTO dto) {
-        var entity = new AddressEntity();
-        BeanUtils.copyProperties(dto, entity);
-        return entity;
-    }
-    public AddressDTO addressEntityToDTO(AddressEntity entity) {
-        var dto = new AddressDTO();
-        BeanUtils.copyProperties(entity, dto);
-        dto.setDistrictId(!ObjectUtils.isEmpty(entity.getDistrict()) ? entity.getDistrict().getId() : null);
-        dto.setUpazilaId(!ObjectUtils.isEmpty(entity.getUpazila()) ? entity.getUpazila().getId() : null);
-        dto.setDivisionId(!ObjectUtils.isEmpty(entity.getDivision()) ? entity.getDivision().getId() : null);
-        return dto;
-    }
 
-    public CompanyEntity companyDtoToEntity(CompanyDTO dto) {
-        var entity = new CompanyEntity();
+    public AccountDetailsEntity accountDetailsDtoToEntity(AccountDetailsDTO dto) {
+        var entity = new AccountDetailsEntity();
         BeanUtils.copyProperties(dto, entity);
         return entity;
     }
-    public CompanyDTO companyEntityToDTO(CompanyEntity entity) {
-        var dto = new CompanyDTO();
+    public AccountDetailsDTO accountDetailsEntityToDTO(AccountDetailsEntity entity) {
+        var dto = new AccountDetailsDTO();
         BeanUtils.copyProperties(entity, dto);
-        dto.setAddress(!ObjectUtils.isEmpty(entity.getAddress()) ? addressEntityToDTO(entity.getAddress()) : null);
         return dto;
     }
 

@@ -54,7 +54,10 @@ public class TokenRevocationService {
 
     /** True if all tokens of the subject issued at or before some moment were revoked (e.g. user deleted). */
     public boolean isRevokedForUser(Claims claims) {
-        String revokedBefore = redis.opsForValue().get(REVOKED_BEFORE_KEY + claims.getSubject());
+        return issuedBefore(claims, redis.opsForValue().get(REVOKED_BEFORE_KEY + claims.getSubject()));
+    }
+
+    private static boolean issuedBefore(Claims claims, String revokedBefore) {
         return revokedBefore != null && claims.getIssuedAt() != null
                 && claims.getIssuedAt().toInstant().getEpochSecond() <= Long.parseLong(revokedBefore);
     }
@@ -71,9 +74,6 @@ public class TokenRevocationService {
         if (values == null) {
             return false;
         }
-        String revokedBefore = values.get(1);
-        return values.get(0) != null
-                || (revokedBefore != null && claims.getIssuedAt() != null
-                && claims.getIssuedAt().toInstant().getEpochSecond() <= Long.parseLong(revokedBefore));
+        return values.get(0) != null || issuedBefore(claims, values.get(1));
     }
 }

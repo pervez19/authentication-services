@@ -1,20 +1,22 @@
 package com.mycompany.authenticationservices.serviceImpl;
 
-import com.mycompany.authenticationservices.dto.CompanyDTO;
+import com.mycompany.authenticationservices.dto.AccountDetailsDTO;
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.entity.UserEntity;
 import com.mycompany.authenticationservices.enums.RoleEnum;
-import com.mycompany.authenticationservices.repository.RoleRepository;
+import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
-import com.mycompany.authenticationservices.service.CompanyService;
+import com.mycompany.authenticationservices.service.AccountDetailsService;
+import com.mycompany.authenticationservices.service.RoleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,24 +26,25 @@ import static org.mockito.Mockito.*;
 class SignupTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
-    private final RoleRepository roleRepository = mock(RoleRepository.class);
-    private final CompanyService companyService = mock(CompanyService.class);
+    private final RoleService roleService = mock(RoleService.class);
+    private final AccountDetailsService accountDetailsService = mock(AccountDetailsService.class);
+    private final UserProfileRepository userProfileRepository = mock(UserProfileRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final AuthenticationServiceImpl service = new AuthenticationServiceImpl(
-            null, null, null, null, passwordEncoder, userRepository, roleRepository, companyService);
+            null, null, null, null, passwordEncoder, userRepository, roleService, accountDetailsService, userProfileRepository);
 
     @BeforeEach
     void setUp() {
         when(passwordEncoder.encode(any())).thenReturn("hashed");
         when(userRepository.findByEmail(any())).thenReturn(Optional.empty());
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(roleRepository.findByCode(RoleEnum.ROLE_ADMIN))
-                .thenReturn(Optional.of(new RoleEntity().setCode(RoleEnum.ROLE_ADMIN)));
-        when(companyService.save(any())).thenReturn(new CompanyDTO().setAccountId("ACC-1"));
+        when(roleService.createDefaultRoles("ACC-1"))
+                .thenReturn(new RoleEntity().setCode(RoleEnum.ROLE_SUPER_ADMIN).setAccountId("ACC-1"));
+        when(accountDetailsService.save(any())).thenReturn(new AccountDetailsDTO().setAccountId("ACC-1"));
     }
 
     @Test
-    void signupWithoutRolesCreatesCompanyAdmin() {
+    void registrantBecomesSuperAdminOfNewAccount() {
         SignupDTO signup = new SignupDTO();
         signup.setName("Alice Smith");
         signup.setEmail("Alice@Example.com");
@@ -54,7 +57,28 @@ class SignupTest {
         assertThat(saved.getValue().getEmail()).isEqualTo("alice@example.com");
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
         assertThat(saved.getValue().getAccountId()).isEqualTo("ACC-1");
-        assertThat(created.getRoles()).containsExactly(RoleEnum.ROLE_ADMIN);
+        verify(userProfileRepository).createFor(saved.getValue()); // every new user gets a profile
+        verify(roleService).createDefaultRoles("ACC-1"); // Super Admin + Admin roles of the new account
+        assertThat(created.getRoles()).containsExactly(RoleEnum.ROLE_SUPER_ADMIN);
+    }
+
+    @Test
+    void requestCannotChooseRolesOrOverwriteAnExistingUser() {
+        SignupDTO signup = new SignupDTO();
+        signup.setId(1L); // would merge into (take over) user 1
+        signup.setAccountId("VICTIM-ACCOUNT");
+        signup.setRoleIds(List.of(5L)); // e.g. another account's Super Admin role
+        signup.setName("Mallory");
+        signup.setEmail("mallory@example.com");
+        signup.setPassword("secret123");
+
+        service.registration(signup);
+
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getId()).isNull();
+        assertThat(saved.getValue().getAccountId()).isEqualTo("ACC-1");
+        assertThat(saved.getValue().getRoles()).extracting(RoleEntity::getCode).containsExactly(RoleEnum.ROLE_SUPER_ADMIN);
     }
 
     @Test

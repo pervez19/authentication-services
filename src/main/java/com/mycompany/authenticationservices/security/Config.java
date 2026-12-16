@@ -28,8 +28,9 @@ public class Config {
         return configuration.getAuthenticationManager();
     }
 
+    // static: UserDetailsServiceImpl needs the encoder, and this class needs UserDetailsService (no bean cycle).
     @Bean
-	public PasswordEncoder passwordEncoder() {
+	public static PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
 	}
 }

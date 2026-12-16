@@ -22,7 +22,13 @@ public class RoleEntity extends AuditModel<Long> implements Serializable {
 	@GeneratedValue(strategy = GenerationType.AUTO)
 	private Long id;
 
+	// Owning account: roles are never shared between accounts.
+	@Column(name = "account_id", nullable = false)
+	private String accountId;
+
 	private String name;
+
+	// Role type (fixed): SUPER_ADMIN, ADMIN or MODERATOR. Many roles of an account can share ADMIN/MODERATOR.
 	@NotNull
 	@Enumerated(EnumType.STRING)
 	@Column(length = 150)
@@ -41,4 +47,8 @@ public class RoleEntity extends AuditModel<Long> implements Serializable {
 
 	@Column(name = "is_deleted")
 	private Boolean isDeleted;
+
+	// The Super Admin and Admin roles created with the account: cannot be deleted, get every new permission.
+	@Column(name = "is_default", nullable = false)
+	private Boolean isDefault = false;
 }

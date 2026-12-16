@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class JwtTokenService {
 	public static final String TOKEN_TYPE_CLAIM = "token_type";
+	public static final String ACCOUNT_ID_CLAIM = "account_id";
 	public static final String REFRESH_TOKEN_TYPE = "refresh";
 	private final JwtConfig jwtConfig;
 
@@ -29,6 +30,7 @@ public class JwtTokenService {
 			.builder()
 			.setId(UUID.randomUUID().toString()) // jti: lets a single token be revoked (logout)
 			.setSubject(user.getEmail()) // subject = email (users have no username)
+			.claim(ACCOUNT_ID_CLAIM, user.getAccountId()) // tenant, for services behind the gateway
 			.claim("authorities",
 					user.getAuthorities().stream().map(GrantedAuthority::getAuthority)
 							.collect(Collectors.toList()))

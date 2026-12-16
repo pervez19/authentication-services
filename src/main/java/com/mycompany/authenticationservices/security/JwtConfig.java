@@ -18,9 +18,6 @@ import java.util.Base64;
 @Component
 public class JwtConfig {
 
-	@Value("${applications.jwtConfig.header}")
-	private String header;
-
 	@Value("${applications.jwtConfig.prefix}")
 	private String prefix;
 

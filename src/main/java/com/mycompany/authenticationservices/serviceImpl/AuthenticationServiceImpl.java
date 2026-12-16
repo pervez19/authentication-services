@@ -2,17 +2,16 @@ package com.mycompany.authenticationservices.serviceImpl;
 
 
 import com.mycompany.authenticationservices.dto.*;
-import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.entity.UserEntity;
-import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.DuplicateException;
 import com.mycompany.authenticationservices.mapper.AppMapper;
-import com.mycompany.authenticationservices.repository.RoleRepository;
+import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import com.mycompany.authenticationservices.security.JwtTokenService;
 import com.mycompany.authenticationservices.security.TokenRevocationService;
+import com.mycompany.authenticationservices.service.AccountDetailsService;
 import com.mycompany.authenticationservices.service.AuthenticationService;
-import com.mycompany.authenticationservices.service.CompanyService;
+import com.mycompany.authenticationservices.service.RoleService;
 import com.mycompany.authenticationservices.service.UserService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.UnsupportedJwtException;
@@ -24,11 +23,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
 
-import java.beans.Transient;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -41,9 +38,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     private final UserRepository userRepository;
 
-    private final RoleRepository roleRepository;
+    private final RoleService roleService;
+    private final AccountDetailsService accountDetailsService;
+    private final UserProfileRepository userProfileRepository;
 
-    private final CompanyService companyService;
 
     @Override
     public LoginResponseDTO authenticateUser(LoginDTO loginDTO) {
@@ -99,7 +97,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     @Override
-    @Transient
+    @Transactional // account, its default roles and permissions, user and profile: all saved or none
     public UserDTO registration(SignupDTO signupDTO){
         signupDTO.setPassword(passwordEncoder.encode(signupDTO.getPassword()));
         signupDTO.setEmail(StringUtils.trimToEmpty(signupDTO.getEmail()).toLowerCase(Locale.ROOT));
@@ -107,18 +105,16 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new DuplicateException("Email Already exist !!");
         }
 
+        // Signing up registers a new account; the registering user becomes its Super Admin.
+        // Roles (and an id) sent in the request are ignored: nobody can pick their own privileges.
+        String accountId = accountDetailsService.save(new AccountDetailsDTO()).getAccountId();
         UserEntity userEntity = AppMapper.userDtoToEntity(signupDTO)
+                .setId(null) // always insert: an id from the request must never overwrite an existing user
+                .setAccountId(accountId)
                 .setPassword(signupDTO.getPassword())
-                .setRoles(Optional.ofNullable(signupDTO.getRoles()).orElse(List.of()).stream().map(roleEnum -> roleRepository.findByCode(roleEnum).get()).collect(Collectors.toSet()));
-
-        if (ObjectUtils.isEmpty(userEntity.getRoles()) || userEntity.getRoles().size() <= 0) {
-            Set<RoleEntity> roleEntitySet = new HashSet<>();
-            roleEntitySet.add(roleRepository.findByCode(RoleEnum.ROLE_ADMIN).get());
-            userEntity.setRoles(roleEntitySet);
-        }
-        CompanyDTO companyDTO = companyService.save(new CompanyDTO());
-        if (!ObjectUtils.isEmpty(companyDTO) && !ObjectUtils.isEmpty(StringUtils.trimToNull(companyDTO.getAccountId())))
-                userEntity.setAccountId(companyDTO.getAccountId());
-        return AppMapper.userEntityToDto(userRepository.save(userEntity));
+                .setRoles(new HashSet<>(Set.of(roleService.createDefaultRoles(accountId))));
+        UserEntity savedUser = userRepository.save(userEntity);
+        userProfileRepository.createFor(savedUser);
+        return AppMapper.userEntityToDto(savedUser);
     }
 }

@@ -17,10 +17,10 @@ import java.io.Serializable;
 @ToString
 @EqualsAndHashCode
 @Accessors(chain = true)
-@Entity(name = "company")
+@Entity(name = "account_details")
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
-public class CompanyEntity  extends AuditModel<Long> implements Serializable {
+public class AccountDetailsEntity extends AuditModel<Long> implements Serializable {
     @Id
     @GeneratedValue(generator = MyGenerator.generatorName)
     @GenericGenerator(name = MyGenerator.generatorName, strategy = "com.mycompany.authenticationservices.helper.MyGenerator")
@@ -32,9 +32,8 @@ public class CompanyEntity  extends AuditModel<Long> implements Serializable {
     @Column(length = 500)
     private String motto;
 
-    @OneToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "address_id")
-    private AddressEntity address;
+    @Column(columnDefinition = "TEXT")
+    private String address;
 
     @Column(name = "industry_type")
     @Enumerated(EnumType.STRING)

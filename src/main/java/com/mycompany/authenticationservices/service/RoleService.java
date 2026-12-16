@@ -7,13 +7,18 @@ import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionRequestDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionResponseDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
-import com.mycompany.authenticationservices.enums.RoleEnum;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
+/** Roles of the signed-in user's account. */
 public interface RoleService {
-    RoleEntity getByName(RoleEnum roleEnum);
+    /** Roles of this account with the given ids, for assigning to a user; fails if any is not this account's. */
+    Set<RoleEntity> getForAssignment(Collection<Long> roleIds);
+
+    /** Creates the Super Admin and Admin roles of a new account, both with all its permissions; returns Super Admin. */
+    RoleEntity createDefaultRoles(String accountId);
 
     RoleDTO save(RoleDTO roleDTO);
 

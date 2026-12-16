@@ -1,5 +1,7 @@
 package com.mycompany.authenticationservices.controller;
 
+import com.mycompany.authenticationservices.helper.AuthorizationConstants;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.mycompany.authenticationservices.dto.PermissionDTO;
 import com.mycompany.authenticationservices.dto.Response;
 import com.mycompany.authenticationservices.service.PermissionService;
@@ -35,6 +37,7 @@ public class PermissionController {
     @Operation(summary = "Get all the permissions", description = "Get all the permissions exist in DB")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "get permission response", content = @Content(array = @ArraySchema(schema = @Schema(implementation = PermissionDTO.class)))),
             @ApiResponse(responseCode = "404, 500", description = "Not Found , Internal Server Error", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Response.class))))})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_PERMISSIONS + ")")
     @GetMapping
     public ResponseEntity<?> getPermissions() {
         log.info("getting all permission data from DB ");
@@ -52,6 +55,7 @@ public class PermissionController {
     @Operation(summary = "Create Permission", description = "Create New Permission into DB")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Permission data store into database", content = @Content(array = @ArraySchema(schema = @Schema(implementation = PermissionDTO.class)))),
             @ApiResponse(responseCode = "400, 401", description = "Bad Request, Permission name already exist", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Response.class))))})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.CREATE_PERMISSION + ")")
     @PostMapping
     public ResponseEntity<Response> createPermission(@RequestBody @Valid PermissionDTO permissionDTO) {
         PermissionDTO createdPermissionDTO=permissionService.save(permissionDTO);
@@ -71,6 +75,7 @@ public class PermissionController {
     @Operation(summary = "Find Permission by ID", description = "Find Permission by id")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Permission Found", content = @Content(array = @ArraySchema(schema = @Schema(implementation = PermissionDTO.class)))),
             @ApiResponse(responseCode = "404, 500", description = "Permission not found, Internal Server Error", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Response.class))))})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_PERMISSIONS + ")")
     @GetMapping("/{id}")
     public ResponseEntity<?> getPermissionById(@PathVariable Long id) {
         return ResponseEntity.ok(new Response("success", "Permission Loaded Successfully !", permissionService.getPermissionById(id)));
@@ -87,6 +92,7 @@ public class PermissionController {
     @Operation(summary = "Update Permissions", description = "Update existing Permission into DB")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Permission data update into database", content = @Content(array = @ArraySchema(schema = @Schema(implementation = PermissionDTO.class)))),
             @ApiResponse(responseCode = "404", description = "Permission not found", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Response.class))))})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_PERMISSION + ")")
     @PutMapping()
     public ResponseEntity<Response> updatePermission(@RequestBody PermissionDTO permissionDTO) {
         return ResponseEntity.ok(new Response("success", "Permission Updated Successfully", permissionService.update(permissionDTO)));
@@ -103,6 +109,7 @@ public class PermissionController {
     @Operation(summary = "Delete Permission", description = "Delete existing Permission into DB")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Permission data Delete into database", content = @Content(array = @ArraySchema(schema = @Schema(implementation = PermissionDTO.class)))),
             @ApiResponse(responseCode = "404", description = "Permission not found", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Response.class))))})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.DELETE_PERMISSION + ")")
     @DeleteMapping("/{id}")
     public ResponseEntity<Response> deletePermission(@PathVariable("id") Long id) {
         permissionService.delete(id);

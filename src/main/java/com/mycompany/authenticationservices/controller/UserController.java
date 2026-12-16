@@ -72,6 +72,7 @@ public class UserController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class))}),
             @ApiResponse(responseCode = "400", description = "Invalid id supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ") or #id == principal.id")
     @PutMapping("/{id}")
     public ResponseEntity<?> updateUser(@RequestBody UserDTO userDTO, @PathVariable Long id) {
         return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.updateUser(userDTO, id)));
@@ -92,6 +93,7 @@ public class UserController {
     @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "UserEntity data partially update into database", content = {@Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class))}),
             @ApiResponse(responseCode = "400", description = "Invalid id supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ")")
     @PatchMapping("/{id}")
     public ResponseEntity<?> patchUser(@RequestBody UserDTO userDTO, @PathVariable Long id) {
         return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.patchUser(userDTO, id)));
@@ -110,6 +112,7 @@ public class UserController {
     @ApiResponses(value = { @ApiResponse(responseCode = "204", description = "UserEntity data Delete into database", content = {@Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class))}),
             @ApiResponse(responseCode = "400", description = "Invalid id supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.DELETE_USER + ")")
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         userService.deleteById(id);
@@ -130,6 +133,7 @@ public class UserController {
     @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Found the UserEntity", content = {@Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class))}),
             @ApiResponse(responseCode = "400", description = "Invalid id supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USER + ") or #id == principal.id")
     @GetMapping("/{id}")
     public ResponseEntity<?> getUser(@PathVariable("id") Long id) {
         return ResponseEntity.ok(new Response("success", "User Found", userService.getById(id)));
@@ -147,6 +151,7 @@ public class UserController {
     @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Found the UserEntity", content = {@Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class))}),
             @ApiResponse(responseCode = "400", description = "Invalid id supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")
     @GetMapping()
     public ResponseEntity<?> getUsers() {
         return ResponseEntity.ok(new Response("success", "User Found", userService.getUsers()));
@@ -165,6 +170,7 @@ public class UserController {
     @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Found the UserEntity", content = {@Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class))}),
             @ApiResponse(responseCode = "400", description = "Invalid id supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")
     @GetMapping({"/account/{accountId}"})
     public ResponseEntity<?> getUsersByAccountId(@PathVariable("accountId") String accountId) {
         return ResponseEntity.ok(new Response("success", "User Found", userService.getByAccountId(accountId)));
@@ -184,6 +190,7 @@ public class UserController {
             @ApiResponse(responseCode = "400", description = "Invalid pageable supplied", content = @Content),
             @ApiResponse(responseCode = "404", description = "UserEntity not found", content = @Content)})
 
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")
     @GetMapping(value = "/page")
     public ResponseEntity<?> getUsers(Pageable pageable) {
         return ResponseEntity.ok(new Response("success", "User Found", userService.getUsers(pageable)));

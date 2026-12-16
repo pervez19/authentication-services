@@ -17,8 +17,8 @@ public interface UserService extends UserDetailsService, UserDetailsPasswordServ
 	UserDTO updateUser(UserDTO newUser, Long id);
 	UserDTO patchUser(UserDTO newUser, Long id);
 	List<UserDTO> getUsers();
-
     List<UserDTO> getByAccountId(String accountId);
+
 
     UserDTO createUser(SignupDTO signupDTO);
 }

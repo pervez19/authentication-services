@@ -25,4 +25,5 @@ public class RoleDTO {
     private RoleEnum code;
     private String description;
     private String welcomePageURL;
+    private Boolean isDefault; // read-only: ignored on create/update
 }

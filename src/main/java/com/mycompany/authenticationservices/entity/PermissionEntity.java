@@ -17,6 +17,9 @@ public class PermissionEntity extends AuditModel<Long> implements Serializable {
 	@Id
 	@GeneratedValue(strategy = GenerationType.AUTO)
 	private Long id;
+	// Owning account. NULL = template: copied into every new account, never used directly.
+	@Column(name = "account_id")
+	private String accountId;
 	private String name;
 	private String value;
 	private String description;

@@ -27,7 +27,7 @@ class RefreshTokenFlowTest {
     private final UserService userService = mock(UserService.class);
     private final UserEntity alice = new UserEntity().setEmail("alice@example.com").setName("Alice Smith");
     private final AuthenticationServiceImpl service = new AuthenticationServiceImpl(
-            authenticationManager, jwt, revocation, userService, null, null, null, null);
+            authenticationManager, jwt, revocation, userService, null, null, null, null, null);
 
     @BeforeEach
     void setUp() {

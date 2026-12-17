@@ -1,159 +1,387 @@
 # Authentication Services
-Version: 1.0
 
-This project aims to develop a robust and
-secure authentication system using Java Spring Boot, Spring Security,
-Hibernate, JPA, and other technologies to provide secure access control
-for users. It will also integrate a API gateway Services, Discovery
-Service and Configuration Service to enhance scalability and
-maintainability.
+Signs users in, issues tokens, and manages **accounts, users, roles and permissions**.
+Every other service trusts the tokens this service signs.
+
+This document explains three things:
+
+1. [How the system is built](#1-system-architecture)
+2. [How security works](#3-security-system)
+3. [What happens on login and on every API call](#4-login-flow)
+
+---
+
+## 1. System architecture
+
+```
+  +-------------+       +-------------------+       +----------------------------+       +------------+
+  |   Client    | ----> |      Gateway      | ----> |   Authentication service   | ----> | PostgreSQL |
+  |  web / app  |       |       :8080       |       |           :8081            |       | users,     |
+  +-------------+       |                   |       |  login, tokens, users,     |       | roles ...  |
+                        |  the ONLY public  |       |  roles, permissions        |       +------------+
+                        |  entry point      |       +----------------------------+
+                        |                   |
+                        |                   | ----> +----------------------------+
+                        |                   |       |      Product service       |
+                        |                   |       |           :8091            |
+                        +-------------------+       +----------------------------+
+
+  Shared by the gateway and the authentication service:
+    Redis           :6379   blocked tokens, rate-limit counters, API keys
+
+  Helpers used by every service:
+    config-server   :8888   gives each service its settings
+    discovery       :8761   (Eureka) tells the gateway where each service is running
+```
+
+- Clients **never** talk to a service directly. Everything goes through the gateway.
+- The services are not trusted blindly either: each one checks the token again (see section 3).
+
+---
+
+## 2. Project structure
+
+A request travels through these layers, top to bottom. Each layer has one job.
+
+```
+                     HTTP request (already passed the gateway)
+                                   |
+                                   v
+  +-------------------------------------------------------------------------------+
+  |  security/                                                                    |
+  |    JwtAuthenticationFilter   WHO are you?     verify token, load user from DB |
+  |    AccountIdInterceptor      YOUR account?    {accountId} in URL = yours      |
+  +-------------------------------------------------------------------------------+
+                                   |
+                                   v
+  +-------------------------------------------------------------------------------+
+  |  controller/   *RestController                                                |
+  |    @PreAuthorize             ALLOWED?         has the permission, and the     |
+  |                                               accountId in the body is yours  |
+  +-------------------------------------------------------------------------------+
+                                   |
+                                   v
+  +-------------------------------------------------------------------------------+
+  |  serviceImpl/                RULES            e.g. only a Super Admin may     |
+  |                                               change a Super Admin            |
+  +-------------------------------------------------------------------------------+
+                                   |
+                                   v
+  +-------------------------------------------------------------------------------+
+  |  repository/                 DATA             every query is filtered by      |
+  |                                               accountId                       |
+  +-------------------------------------------------------------------------------+
+                  |                                          |
+                  v                                          v
+             PostgreSQL                                    Redis
+
+  Supporting folders:
+    entity/     database tables (UserEntity is also the signed-in user)
+    dto/        request and response objects
+    mapper/     entity <-> dto  (one mapper per entity)
+    exception/  turns errors into JSON responses
+    helper/     permission names used by @PreAuthorize
+```
+
+### Who owns what data
+
+```
+  Account "ACC-1"                              Account "ACC-2"
+   |                                            |
+   +-- Users        alice, bob                  +-- Users        ...
+   +-- Roles        Super Admin, Admin, ...     +-- Roles        ...
+   +-- Permissions  read-users, create-user...  +-- Permissions  ...
+
+  ACC-1 can never see or change anything of ACC-2.
+  The person who signs up creates a new account and becomes its Super Admin.
+```
+
+---
+
+## 3. Security system
 
-## Project Components
+### 3.1 The keys: who can create a token, who can only check it
 
-1.  **Project Setup and Configuration**
+```
+  +------------------------------+                    +------------------------------+
+  |   Authentication service     |      token         |   Gateway, Product service   |
+  |                              | -----------------> |                              |
+  |   PRIVATE key                |                    |   PUBLIC key                 |
+  |   can CREATE tokens          |                    |   can only CHECK tokens      |
+  +------------------------------+                    +------------------------------+
 
-    a.  Create a Spring Boot project.
+  Nobody except the authentication service can make a valid token.
+```
 
-    b.  Configure project dependencies including Spring Security,
-        Hibernate, JPA, and JWT.
+### 3.2 What a token contains
 
-2.  **Discovery Service**
+```
+  ACCESS TOKEN  (valid 1 hour)              REFRESH TOKEN  (valid 2 hours)
+  +-----------------------------------+     +-----------------------------------+
+  | id          unique id (jti)       |     | id          unique id (jti)       |
+  | email       alice@acme.com        |     | email       alice@acme.com        |
+  | account_id  ACC-1                 |     | type        refresh               |
+  | authorities ROLE_ADMIN,           |     |                                   |
+  |             read-users, ...       |     | used ONLY to get a new access     |
+  | expires     in 1 hour             |     | token; rejected everywhere else   |
+  +-----------------------------------+     +-----------------------------------+
+```
 
-    a.  Implement a Discovery Service using Spring Cloud Netflix Eureka
-        or a similar technology.
+### 3.3 Two walls
 
-    b.  Register authentication services to enable service discovery.
+Every request must get through **both** walls. Wall 2 does not trust wall 1, so a mistake in one wall does
+not open the system.
 
-3.  **Configuration Service**
+```
+            WALL 1: GATEWAY                                 WALL 2: AUTH SERVICE
+  +--------------------------------------+       +------------------------------------------------+
+  | 1. Rate limit per IP            429  |       | 5. Verify the token again           401        |
+  |    10/min on login, password         |       |    + check the blocked list                    |
+  |    100/min on everything else        |       | 6. Load the user from the database  401        |
+  | 2. API key (gatewayKey header)  401  | ----> |    deleted / disabled users are out            |
+  | 3. Token: signed by us,         401  |       | 7. Permission (@PreAuthorize)       403        |
+  |    not expired, not refresh          |       | 8. Account id is the user's own     403        |
+  | 4. Token not blocked (Redis)    401  |       | 9. Business rules                   403 / 404  |
+  +--------------------------------------+       +------------------------------------------------+
+```
 
-    a.  Implement a Configuration Service using Spring Cloud Config
-        Server.
+| Check | What it stops |
+|---|---|
+| Rate limit | Password guessing, floods |
+| API key | Unknown apps calling the API |
+| Token check | Fake, expired or stolen-and-logged-out tokens |
+| Load user from DB | A user deleted or disabled 1 minute ago still holding a valid token |
+| Permission | A user doing what their role does not allow |
+| Account id | A user of ACC-1 reading or changing ACC-2 data |
+| Business rules | An Admin changing the Super Admin; deleting the last Super Admin |
 
-    b.  Centralize configuration properties for all services.
+---
 
-4.  **Database Configuration**
+## 4. Login flow
 
-    a.  Set up the database connection using Hibernate and JPA.
+```
+ CLIENT                    GATEWAY                AUTH SERVICE               REDIS / DB
 
-    b.  Define entities for User and Role models.
+    |                         |                         |                         |
 
-5.  **User Registration and Authentication**
+    | POST /auth/signin       |                         |                         |
 
-    a.  Implement user registration functionality.
+    |------------------------>|                         |                         |
 
-    b.  Configure Spring Security to handle user authentication.
+    | {email, password}       |                         |                         |
 
-6.  **JWT Token-based Authentication**
+    | + gatewayKey            |                         |                         |
 
-    a.  Implement JWT token generation upon successful login.
+    |                         |                         |                         |
 
-    b.  Configure Spring Security to validate JWT tokens.
+    |                         | count request (IP)      |                         |
 
-7.  **User Role Management**
+    |                         |-------------------------------------------------->|
 
-    a.  Implement role-based access control for users.
+    |                         | 1. rate limit 10/min    |                         |
 
-    b.  Define roles and permissions in the application.
+    |                         | 2. API key valid?       |                         |
 
-8.  **MVC Pattern**
+    |                         | 3. public path:         |                         |
 
-    a.  Organize the application using the MVC pattern.
+    |                         |    no token needed      |                         |
 
-    b.  Create controllers, services, and views for user management.
+    |                         |                         |                         |
 
-9.  **Gateway Service Integration**
+    |                         | forward                 |                         |
 
-    a.  Implement a Gateway Service using a technology like Spring Cloud
-        Gateway.
+    |                         |------------------------>|                         |
 
-    b.  Configure routes and filters for authentication requests.
+    |                         |                         | find user by email      |
 
-10. **Rest Controller Advice**
+    |                         |                         |------------------------>|
 
-    a.  Create a global exception handler using RestControllerAdvice.
+    |                         |                         | user + roles            |
 
-    b.  Handle exceptions gracefully and provide informative error
-        responses.
+    |                         |                         |<------------------------|
 
-11. **REST APIs**
+    |                         |                         | 4. BCrypt: password ok? |
 
-    a.  Develop RESTful APIs for user registration, login, and user
-        management.
+    |                         |                         |    wrong -> 401         |
 
-    b.  Include endpoints for creating, updating, deleting, and
-        retrieving user information.
+    |                         |                         | 5. sign 2 tokens with   |
 
-12. **Security Best Practices**
+    |                         |                         |    the PRIVATE key      |
 
-    a.  Implement security headers in responses.
+    |                         |                         |                         |
 
-    b.  Enable Cross-Origin Resource Sharing (CORS) protection.
+    |                         | 200 + tokens            |                         |
 
-    c.  Implement password encryption and hashing.
+    |                         |<------------------------|                         |
 
-    d.  Implement password reset functionality securely.
+    | access + refresh        |                         |                         |
 
-13. **Testing**
+    |<------------------------|                         |                         |
 
-    a.  Write unit tests for controllers, services, and security
-        configurations.
+    | keep both tokens        |                         |                         |
 
-    b.  Use tools like JUnit and Mockito for testing.
+    |                         |                         |                         |
+```
 
-14. **Documentation**
+- Steps 1-3 run in the gateway, steps 4-5 in the authentication service.
+- The password is never stored, only its BCrypt hash.
 
-    a.  Create API documentation using tools like Swagger or Spring
-        RestDocs.
+---
 
-    b.  Document the codebase using Javadoc comments.
+## 5. API call flow (any request after login)
 
-15. **Logging**
+Example: an Admin of account `ACC-1` renames a role. Every protected API call goes through the same steps.
 
-    a.  Implement logging using a logging framework like Log4j or
-        Logback.
+```
+ CLIENT                    GATEWAY                AUTH SERVICE               REDIS / DB
 
-    b.  Log security-related events and application activities.
+    |                         |                         |                         |
 
-16. **Deployment**
+    | PUT /api/v1/roles       |                         |                         |
 
-    a.  Configure deployment scripts and properties for different
-        environments.
+    |------------------------>|                         |                         |
 
-    b.  Deploy the application to a production-ready server (e.g., AWS,
-        Azure, or a self-hosted solution).
+    | Bearer access token     |                         |                         |
 
-17. **Monitoring and Metrics**
+    | + gatewayKey + body     |                         |                         |
 
-    a.  Integrate monitoring tools like Prometheus or ELK stack for
-        application health and performance monitoring.
+    |                         |                         |                         |
 
-18. **Security Auditing**
+    |                         | rate count, API key     |                         |
 
-    a.  Conduct security audits and penetration testing to ensure the
-        application\'s security.
+    |                         |-------------------------------------------------->|
 
-19. **Continuous Integration/Continuous Deployment (CI/CD)**
+    |                         | ok                      |                         |
 
-    a.  Set up CI/CD pipelines for automated testing and deployment.
+    |                         |<--------------------------------------------------|
 
-20. **Performance Optimization**
+    |                         | 1. rate limit 100/min   |                         |
 
-    a.  Optimize database queries and application code for performance.
+    |                         | 2. API key valid?       |                         |
 
-21. **Scalability**
+    |                         | 3. token signature +    |                         |
 
-    a.  Design the application with scalability in mind to handle
-        increased user loads.
+    |                         |    expiry (PUBLIC key)  |                         |
 
-22. **Documentation and Knowledge Sharing**
+    |                         |                         |                         |
 
-    a.  Document the project thoroughly for future reference.
+    |                         | token blocked?          |                         |
 
-    b.  Share knowledge and best practices with the development team.
+    |                         |-------------------------------------------------->|
 
-## Conclusion
-This Authentication Services Project combines various
-technologies and best practices to create a secure and efficient
-authentication system. It ensures proper user management, security, and
-scalability, while also following industry-standard coding practices for
-maintainability and reliability.
+    |                         | no                      |                         |
+
+    |                         |<--------------------------------------------------|
+
+    |                         | 4. find a running       |                         |
+
+    |                         |    instance (Eureka)    |                         |
+
+    |                         |                         |                         |
+
+    |                         | forward                 |                         |
+
+    |                         |------------------------>|                         |
+
+    |                         |                         | 5. verify token again   |
+
+    |                         |                         | token blocked?          |
+
+    |                         |                         |------------------------>|
+
+    |                         |                         | no                      |
+
+    |                         |                         |<------------------------|
+
+    |                         |                         | load user by email      |
+
+    |                         |                         |------------------------>|
+
+    |                         |                         | user, roles, account    |
+
+    |                         |                         |<------------------------|
+
+    |                         |                         | 6. user active?         |
+
+    |                         |                         | 7. has permission?      |
+
+    |                         |                         | 8. accountId = mine?    |
+
+    |                         |                         | 9. business rules       |
+
+    |                         |                         |                         |
+
+    |                         |                         | save                    |
+
+    |                         |                         |------------------------>|
+
+    |                         | 200 + data              |                         |
+
+    |                         |<------------------------|                         |
+
+    | 200 + data              |                         |                         |
+
+    |<------------------------|                         |                         |
+
+    |                         |                         |                         |
+```
+
+If any step fails, the request stops right there:
+
+| Step | Fails when | Answer |
+|---|---|---|
+| 1 | too many requests from this IP | `429` |
+| 2 | missing or unknown API key | `401` |
+| 3 | no token, fake token, expired token, refresh token | `401` |
+| 4 / 5 | token was blocked (logout, password change, user deleted) | `401` |
+| 6 | user deleted or disabled since login | `401` |
+| 7 | user lacks the permission | `403` |
+| 8 | `accountId` (URL or body) is not the user's account | `403` |
+| 9 | data belongs to another account / rule broken | `404` / `403` |
+
+---
+
+## 6. Token life: refresh, logout, blocking
+
+A token cannot be deleted once issued, so blocked tokens are kept in a **blocked list in Redis** until they
+would have expired anyway. Both walls read that list.
+
+```
+  LOGIN  ----------------------->  access token (1 h) + refresh token (2 h)
+
+     ... 1 hour later the access token expires ...
+
+  REFRESH  (send refresh token) ->  NEW access token + NEW refresh token
+                                    the old refresh token is marked "used"
+
+           someone sends a "used" refresh token again?
+             -> it was stolen  -> ALL sessions of that user are blocked
+
+  LOGOUT  ---------------------->  both tokens go on the blocked list
+
+  PASSWORD CHANGED / USER DELETED -> every token of that user is blocked
+```
+
+### Password
+
+```
+  NOT SIGNED IN: "forgot password"
+    1. user gives email  -> same answer whether the email exists or not
+    2. email with a one-time link (valid 15 min, works once)
+       link = applications.rootUrl + /reset-password?token=...
+    3. user sets new password with the token -> all sessions blocked
+
+  SIGNED IN: "reset password"
+    1. needs a valid access token  AND  the current password
+    2. new password saved -> all sessions blocked -> sign in again
+```
+
+`applications.rootUrl` (config-server, `authentication-services.yml`) is the frontend address. Change it for
+each environment (local, UAT, production).
+
+---
+
+## 7. Run locally
+
+Start in this order: PostgreSQL (`db-acl`, apply [db/](db/) scripts) -> Redis -> `config-server` ->
+`discovery` -> `authentication-services` -> `gateway-services`. Build and test with JDK 17: `./mvnw test`.

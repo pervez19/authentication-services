@@ -4,7 +4,7 @@ package com.mycompany.authenticationservices.serviceImpl;
 import com.mycompany.authenticationservices.dto.*;
 import com.mycompany.authenticationservices.entity.UserEntity;
 import com.mycompany.authenticationservices.exception.DuplicateException;
-import com.mycompany.authenticationservices.mapper.AppMapper;
+import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import com.mycompany.authenticationservices.security.JwtTokenService;
@@ -89,7 +89,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     private LoginResponseDTO issueTokens(UserEntity user, Authentication authentication) {
-        return AppMapper.userEntityToLoginResponseDTO(user)
+        return UserMapper.entityToLoginResponse().map(user)
                 .setToken(jwtTokenService.doGenerateToken(authentication))
                 .setTokenDuration(jwtTokenService.getExpirationTime())
                 .setRefreshToken(jwtTokenService.doGenerateRefreshToken(authentication))
@@ -108,13 +108,13 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         // Signing up registers a new account; the registering user becomes its Super Admin.
         // Roles (and an id) sent in the request are ignored: nobody can pick their own privileges.
         String accountId = accountDetailsService.save(new AccountDetailsDTO()).getAccountId();
-        UserEntity userEntity = AppMapper.userDtoToEntity(signupDTO)
+        UserEntity userEntity = UserMapper.dtoToEntity().map(signupDTO)
                 .setId(null) // always insert: an id from the request must never overwrite an existing user
                 .setAccountId(accountId)
                 .setPassword(signupDTO.getPassword())
                 .setRoles(new HashSet<>(Set.of(roleService.createDefaultRoles(accountId))));
         UserEntity savedUser = userRepository.save(userEntity);
         userProfileRepository.createFor(savedUser);
-        return AppMapper.userEntityToDto(savedUser);
+        return UserMapper.entityToDto().map(savedUser);
     }
 }

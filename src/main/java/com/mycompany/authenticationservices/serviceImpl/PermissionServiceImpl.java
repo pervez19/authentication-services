@@ -6,7 +6,7 @@ import com.mycompany.authenticationservices.entity.PermissionEntity;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
-import com.mycompany.authenticationservices.mapper.AppMapper;
+import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.PermissionRepository;
 import com.mycompany.authenticationservices.repository.RoleRepository;
 import com.mycompany.authenticationservices.service.PermissionService;
@@ -45,7 +45,7 @@ public class PermissionServiceImpl implements PermissionService {
         if (permissionRepository.existsByAccountIdAndValueIgnoreCase(accountId, permissionDTO.getValue())) {
             throw new DuplicateException("Permission Value Already exist !!");
         }
-        PermissionEntity permission = AppMapper.permissionDtoToEntity(permissionDTO);
+        PermissionEntity permission = PermissionMapper.dtoToEntity().map(permissionDTO);
         permission.setId(null); // always insert: an id from the request must never overwrite an existing row
         permission.setAccountId(accountId);
         permission.setIsDeleted(false);
@@ -54,12 +54,12 @@ public class PermissionServiceImpl implements PermissionService {
         List<RoleEntity> defaultRoles = roleRepository.findAllByAccountIdAndIsDefaultTrue(accountId);
         defaultRoles.forEach(role -> role.getPermissions().add(saved));
         roleRepository.saveAll(defaultRoles);
-        return AppMapper.permissionEntityToDTO(saved);
+        return PermissionMapper.entityToDto().map(saved);
     }
 
     @Override
     public List<PermissionDTO> getPermissions(String accountId) {
-        return permissionRepository.findAllByAccountId(accountId).stream().map(AppMapper::permissionEntityToDTO).collect(Collectors.toList());
+        return permissionRepository.findAllByAccountId(accountId).stream().map(PermissionMapper.entityToDto()::map).collect(Collectors.toList());
     }
 
     private void checkUpdatedPermissionIsExist(String accountId, PermissionDTO permissionDTO) {
@@ -73,7 +73,7 @@ public class PermissionServiceImpl implements PermissionService {
     public PermissionDTO update(PermissionDTO newpermissionDTO) {
         String accountId = newpermissionDTO.getAccountId();
         checkUpdatedPermissionIsExist(accountId, newpermissionDTO);
-        return AppMapper.permissionEntityToDTO(permissionRepository.findByIdAndAccountId(newpermissionDTO.getId(), accountId).map(permission -> {
+        return PermissionMapper.entityToDto().map(permissionRepository.findByIdAndAccountId(newpermissionDTO.getId(), accountId).map(permission -> {
             if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newpermissionDTO.getName()))) {
                 permission.setName(newpermissionDTO.getName().trim());
             }

@@ -11,7 +11,7 @@ import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
-import com.mycompany.authenticationservices.mapper.AppMapper;
+import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.RoleRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import com.mycompany.authenticationservices.entity.UserEntity;
@@ -78,14 +78,14 @@ public class RoleServiceImpl implements RoleService {
         if (roleRepository.existsByAccountIdAndNameIgnoreCase(accountId, name)) {
             throw new DuplicateException("Role Already exist !!");
         }
-        RoleEntity role = AppMapper.roleDtoToEntity(roleDTO)
+        RoleEntity role = RoleMapper.dtoToEntity().map(roleDTO)
                 .setId(null) // always insert: an id from the request must never overwrite an existing role
                 .setAccountId(accountId)
                 .setName(name)
                 .setPermissions(new HashSet<>())
                 .setIsDeleted(false)
                 .setIsDefault(false); // only the roles created with the account are default
-        return AppMapper.roleEntityToDTO(roleRepository.save(role));
+        return RoleMapper.entityToDto().map(roleRepository.save(role));
     }
 
     @Override
@@ -103,7 +103,7 @@ public class RoleServiceImpl implements RoleService {
         if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newroleDTO.getWelcomePageURL()))) {
             role.setWelcomePageURL(newroleDTO.getWelcomePageURL().trim());
         }
-        return AppMapper.roleEntityToDTO(roleRepository.save(role));
+        return RoleMapper.entityToDto().map(roleRepository.save(role));
     }
 
     @Override
@@ -120,12 +120,12 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public RoleDTO findById(String accountId, Long id) {
-        return AppMapper.roleEntityToDTO(findInAccount(accountId, id));
+        return RoleMapper.entityToDto().map(findInAccount(accountId, id));
     }
 
     @Override
     public List<RoleDTO> findAll(String accountId) {
-        return roleRepository.findAllByAccountId(accountId).stream().map(AppMapper::roleEntityToDTO).collect(Collectors.toList());
+        return roleRepository.findAllByAccountId(accountId).stream().map(RoleMapper.entityToDto()::map).collect(Collectors.toList());
     }
 
     private void checkUpdatedRoleIsExist(String accountId, RoleDTO roleDTO) {
@@ -143,14 +143,14 @@ public class RoleServiceImpl implements RoleService {
         // getPermissionById only finds permissions of this account
         role.getPermissions().addAll(rolePermissionRequestDTO.getPermissionIds().stream().distinct()
                 .map(id -> permissionService.getPermissionById(accountId, id)).collect(Collectors.toSet()));
-        return AppMapper.roleEntityToRolePermissionResponseDTO(roleRepository.save(role));
+        return RoleMapper.entityToRolePermissionResponse().map(roleRepository.save(role));
     }
 
     @Override
     public List<PermissionDTO> getPermissionByRoleIds(String accountId, Set<Long> roleIds) {
         return roleRepository.findAllByIdInAndAccountId(roleIds, accountId).stream()
                 .flatMap(roleEntity -> roleEntity.getPermissions().stream())
-                .map(AppMapper::permissionEntityToDTO).collect(Collectors.toList());
+                .map(PermissionMapper.entityToDto()::map).collect(Collectors.toList());
     }
 
     private RoleEntity findInAccount(String accountId, Long id) {

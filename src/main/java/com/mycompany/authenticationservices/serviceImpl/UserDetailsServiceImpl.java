@@ -12,7 +12,7 @@ import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
-import com.mycompany.authenticationservices.mapper.AppMapper;
+import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +66,7 @@ public class UserDetailsServiceImpl implements UserService {
 
     @Override
     public List<UserDTO> getByAccountId(String accountId) {
-        return userRepository.findByAccountId(accountId).stream().map(AppMapper::userEntityToDto).toList();
+        return userRepository.findByAccountId(accountId).stream().map(UserMapper.entityToDto()::map).toList();
     }
     /**
      * {@inheritDoc}
@@ -80,7 +80,7 @@ public class UserDetailsServiceImpl implements UserService {
             throw new DuplicateException("Email Already exist !!");
         }
 
-        UserEntity userEntity = AppMapper.userDtoToEntity(signupDTO)
+        UserEntity userEntity = UserMapper.dtoToEntity().map(signupDTO)
                 .setId(null) // always insert: an id from the request must never overwrite an existing user
                 .setAccountId(accountId)
                 .setPassword(passwordEncoder.encode(signupDTO.getPassword()))
@@ -88,7 +88,7 @@ public class UserDetailsServiceImpl implements UserService {
 
         UserEntity savedUser = userRepository.save(userEntity);
         userProfileRepository.createFor(savedUser);
-        return AppMapper.userEntityToDto(savedUser);
+        return UserMapper.entityToDto().map(savedUser);
     }
 
     /**
@@ -133,7 +133,7 @@ public class UserDetailsServiceImpl implements UserService {
      */
     @Override
     public UserDTO getById(String accountId, Long id) {
-        return AppMapper.userEntityToDto(findInAccount(accountId, id));
+        return UserMapper.entityToDto().map(findInAccount(accountId, id));
     }
 
     /**
@@ -153,7 +153,7 @@ public class UserDetailsServiceImpl implements UserService {
         UserEntity user = findInAccount(accountId, id);
         checkCanChange(user, actor);
         user.setName(StringUtils.trimToNull(newUser.getName()));
-        return AppMapper.userEntityToDto(userRepository.save(user));
+        return UserMapper.entityToDto().map(userRepository.save(user));
     }
 
     /**
@@ -178,7 +178,7 @@ public class UserDetailsServiceImpl implements UserService {
         if (!ObjectUtils.isEmpty(newUser.getRoleIds())) {
             user.getRoles().addAll(resolveRoles(accountId, newUser.getRoleIds(), actor));
         }
-        return AppMapper.userEntityToDto(userRepository.save(user));
+        return UserMapper.entityToDto().map(userRepository.save(user));
     }
 
     /**
@@ -197,12 +197,12 @@ public class UserDetailsServiceImpl implements UserService {
         long totalElements = 0;
         if (isPaginationActive) {
             final Page<UserEntity> users = userRepository.findByAccountId(accountId, pageable);
-            return new PageImpl<>(users.getContent().stream().map(AppMapper::userEntityToDto).toList(), pageable, users.getTotalElements());
+            return new PageImpl<>(users.getContent().stream().map(UserMapper.entityToDto()::map).toList(), pageable, users.getTotalElements());
         } else {
             users_ = userRepository.findByAccountId(accountId);
             final Pageable pageWithElements = PageRequest.of(0, users_.size());
             totalElements = users_.size();
-            return new PageImpl<>(users_.stream().map(AppMapper::userEntityToDto).toList(), pageWithElements, totalElements);
+            return new PageImpl<>(users_.stream().map(UserMapper.entityToDto()::map).toList(), pageWithElements, totalElements);
         }
     }
 

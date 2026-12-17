@@ -3,7 +3,7 @@ package com.mycompany.authenticationservices.serviceImpl;
 import com.mycompany.authenticationservices.dto.AccountDetailsDTO;
 import com.mycompany.authenticationservices.entity.AccountDetailsEntity;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
-import com.mycompany.authenticationservices.mapper.AppMapper;
+import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.AccountDetailsRepository;
 import com.mycompany.authenticationservices.service.AccountDetailsService;
 import lombok.RequiredArgsConstructor;
@@ -19,21 +19,21 @@ public class AccountDetailsServiceImpl implements AccountDetailsService {
 
     @Override
     public AccountDetailsDTO save(AccountDetailsDTO accountDetailsDTO) {
-        AccountDetailsEntity accountDetails = AppMapper.accountDetailsDtoToEntity(accountDetailsDTO)
+        AccountDetailsEntity accountDetails = AccountDetailsMapper.dtoToEntity().map(accountDetailsDTO)
                 .setAccountId(null); // always a new account with a generated id
-        return AppMapper.accountDetailsEntityToDTO(accountDetailsRepository.save(accountDetails));
+        return AccountDetailsMapper.entityToDto().map(accountDetailsRepository.save(accountDetails));
     }
 
     @Override
     public AccountDetailsDTO getByAccountId(String accountId) {
-        return AppMapper.accountDetailsEntityToDTO(accountDetailsRepository.findByAccountId(accountId)
+        return AccountDetailsMapper.entityToDto().map(accountDetailsRepository.findByAccountId(accountId)
                 .orElseThrow(() -> new DataNotFoundException("Account details not found by this account id : " + accountId)));
     }
 
     @Override
     public AccountDetailsDTO update(AccountDetailsDTO accountDetailsDTO) {
         String accountId = accountDetailsDTO.getAccountId();
-        return AppMapper.accountDetailsEntityToDTO(accountDetailsRepository.findByAccountId(accountId).map(accountDetails -> {
+        return AccountDetailsMapper.entityToDto().map(accountDetailsRepository.findByAccountId(accountId).map(accountDetails -> {
             if (!ObjectUtils.isEmpty(StringUtils.trimToNull(accountDetailsDTO.getName())))
                 accountDetails.setName(accountDetailsDTO.getName().trim());
             if (!ObjectUtils.isEmpty(StringUtils.trimToNull(accountDetailsDTO.getMotto())))

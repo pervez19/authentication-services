@@ -16,7 +16,6 @@ import com.mycompany.authenticationservices.mapper.AppMapper;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
-import com.mycompany.authenticationservices.security.CurrentUser;
 import com.mycompany.authenticationservices.security.TokenRevocationService;
 import com.mycompany.authenticationservices.service.RoleService;
 import com.mycompany.authenticationservices.service.UserService;
@@ -65,19 +64,8 @@ public class UserDetailsServiceImpl implements UserService {
     }
 
 
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public List<UserDTO> getUsers() {
-        return userRepository.findByAccountId(CurrentUser.accountId()).stream().map(AppMapper::userEntityToDto).toList();
-    }
-
     @Override
     public List<UserDTO> getByAccountId(String accountId) {
-        if (!CurrentUser.accountId().equals(accountId)) {
-            throw new AccessDeniedException("Users of another account cannot be read");
-        }
         return userRepository.findByAccountId(accountId).stream().map(AppMapper::userEntityToDto).toList();
     }
     /**
@@ -85,7 +73,8 @@ public class UserDetailsServiceImpl implements UserService {
      */
     @Override
     @Transactional
-    public UserDTO createUser(SignupDTO signupDTO) {
+    public UserDTO createUser(SignupDTO signupDTO, UserEntity actor) {
+        String accountId = signupDTO.getAccountId();
         signupDTO.setEmail(StringUtils.trimToEmpty(signupDTO.getEmail()).toLowerCase(Locale.ROOT));
         if (userRepository.findByEmail(signupDTO.getEmail()).isPresent()) {
             throw new DuplicateException("Email Already exist !!");
@@ -93,9 +82,9 @@ public class UserDetailsServiceImpl implements UserService {
 
         UserEntity userEntity = AppMapper.userDtoToEntity(signupDTO)
                 .setId(null) // always insert: an id from the request must never overwrite an existing user
-                .setAccountId(CurrentUser.accountId()) // new users join the creator's account, never another one
+                .setAccountId(accountId)
                 .setPassword(passwordEncoder.encode(signupDTO.getPassword()))
-                .setRoles(resolveRoles(signupDTO.getRoleIds()));
+                .setRoles(resolveRoles(accountId, signupDTO.getRoleIds(), actor));
 
         UserEntity savedUser = userRepository.save(userEntity);
         userProfileRepository.createFor(savedUser);
@@ -120,10 +109,10 @@ public class UserDetailsServiceImpl implements UserService {
      */
     @Override
     @Transactional
-    public void deleteById(Long id) {
-        UserEntity user = findInMyAccount(id);
-        checkCanChange(user);
-        if (CurrentUser.isSuperAdmin(user)
+    public void deleteById(String accountId, Long id, UserEntity actor) {
+        UserEntity user = findInAccount(accountId, id);
+        checkCanChange(user, actor);
+        if (user.hasRole(RoleEnum.ROLE_SUPER_ADMIN)
                 && userRepository.countByAccountIdAndRoles_Code(user.getAccountId(), RoleEnum.ROLE_SUPER_ADMIN) <= 1) {
             throw new BadRequestException("The last Super Admin of an account cannot be deleted");
         }
@@ -143,8 +132,8 @@ public class UserDetailsServiceImpl implements UserService {
      * @since 04 August, 2022
      */
     @Override
-    public UserDTO getById(Long id) {
-        return AppMapper.userEntityToDto(findInMyAccount(id));
+    public UserDTO getById(String accountId, Long id) {
+        return AppMapper.userEntityToDto(findInAccount(accountId, id));
     }
 
     /**
@@ -158,10 +147,11 @@ public class UserDetailsServiceImpl implements UserService {
      * @since 04 August, 2022
      */
     @Override
-    public UserDTO updateUser(UserDTO newUser, Long id) {
+    public UserDTO updateUser(UserDTO newUser, Long id, UserEntity actor) {
+        String accountId = newUser.getAccountId();
 		checkUpdatedUserIsExist(newUser);
-        UserEntity user = findInMyAccount(id);
-        checkCanChange(user);
+        UserEntity user = findInAccount(accountId, id);
+        checkCanChange(user, actor);
         user.setName(StringUtils.trimToNull(newUser.getName()));
         return AppMapper.userEntityToDto(userRepository.save(user));
     }
@@ -177,15 +167,16 @@ public class UserDetailsServiceImpl implements UserService {
      * @since 04 August, 2022
      */
     @Override
-    public UserDTO patchUser(UserDTO newUser, Long id) {
+    public UserDTO patchUser(UserDTO newUser, Long id, UserEntity actor) {
+        String accountId = newUser.getAccountId();
 		checkUpdatedUserIsExist(newUser);
-        UserEntity user = findInMyAccount(id);
-        checkCanChange(user);
+        UserEntity user = findInAccount(accountId, id);
+        checkCanChange(user, actor);
         if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newUser.getName()))) {
             user.setName(newUser.getName().trim());
         }
         if (!ObjectUtils.isEmpty(newUser.getRoleIds())) {
-            user.getRoles().addAll(resolveRoles(newUser.getRoleIds()));
+            user.getRoles().addAll(resolveRoles(accountId, newUser.getRoleIds(), actor));
         }
         return AppMapper.userEntityToDto(userRepository.save(user));
     }
@@ -200,37 +191,37 @@ public class UserDetailsServiceImpl implements UserService {
      * @since 04 August, 2022
      */
     @Override
-    public Page<UserDTO> getUsers(Pageable pageable) {
+    public Page<UserDTO> getUsers(String accountId, Pageable pageable) {
         final Boolean isPaginationActive = Utils.isPaginationActive(pageable);
         List<UserEntity> users_ = new ArrayList<>();
         long totalElements = 0;
         if (isPaginationActive) {
-            final Page<UserEntity> users = userRepository.findByAccountId(CurrentUser.accountId(), pageable);
+            final Page<UserEntity> users = userRepository.findByAccountId(accountId, pageable);
             return new PageImpl<>(users.getContent().stream().map(AppMapper::userEntityToDto).toList(), pageable, users.getTotalElements());
         } else {
-            users_ = userRepository.findByAccountId(CurrentUser.accountId());
+            users_ = userRepository.findByAccountId(accountId);
             final Pageable pageWithElements = PageRequest.of(0, users_.size());
             totalElements = users_.size();
             return new PageImpl<>(users_.stream().map(AppMapper::userEntityToDto).toList(), pageWithElements, totalElements);
         }
     }
 
-    private UserEntity findInMyAccount(Long id) {
-        return userRepository.findByIdAndAccountId(id, CurrentUser.accountId())
+    private UserEntity findInAccount(String accountId, Long id) {
+        return userRepository.findByIdAndAccountId(id, accountId)
                 .orElseThrow(() -> new DataNotFoundException("UserEntity not found for this id " + id));
     }
 
     // An Admin must not be able to change, or remove, the Super Admin who outranks them.
-    private static void checkCanChange(UserEntity user) {
-        if (CurrentUser.isSuperAdmin(user) && !CurrentUser.isSuperAdmin()) {
+    private static void checkCanChange(UserEntity user, UserEntity actor) {
+        if (user.hasRole(RoleEnum.ROLE_SUPER_ADMIN) && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
             throw new AccessDeniedException("Only a Super Admin can change a Super Admin user");
         }
     }
 
-    /** Roles of the signed-in user's account; only a Super Admin can hand out the Super Admin role. */
-    private Set<RoleEntity> resolveRoles(List<Long> roleIds) {
-        Set<RoleEntity> roles = roleService.getForAssignment(Optional.ofNullable(roleIds).orElse(List.of()));
-        if (roles.stream().anyMatch(role -> role.getCode() == RoleEnum.ROLE_SUPER_ADMIN) && !CurrentUser.isSuperAdmin()) {
+    /** Roles of the given account; only a Super Admin can hand out the Super Admin role. */
+    private Set<RoleEntity> resolveRoles(String accountId, List<Long> roleIds, UserEntity actor) {
+        Set<RoleEntity> roles = roleService.getForAssignment(accountId, Optional.ofNullable(roleIds).orElse(List.of()));
+        if (roles.stream().anyMatch(role -> role.getCode() == RoleEnum.ROLE_SUPER_ADMIN) && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
             throw new AccessDeniedException("Only a Super Admin can assign the Super Admin role");
         }
         return roles;

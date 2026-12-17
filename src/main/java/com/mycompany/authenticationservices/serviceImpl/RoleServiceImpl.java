@@ -14,7 +14,7 @@ import com.mycompany.authenticationservices.exception.DuplicateException;
 import com.mycompany.authenticationservices.mapper.AppMapper;
 import com.mycompany.authenticationservices.repository.RoleRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
-import com.mycompany.authenticationservices.security.CurrentUser;
+import com.mycompany.authenticationservices.entity.UserEntity;
 import com.mycompany.authenticationservices.service.PermissionService;
 import com.mycompany.authenticationservices.service.RoleService;
 import lombok.RequiredArgsConstructor;
@@ -43,9 +43,9 @@ public class RoleServiceImpl implements RoleService {
     private static final Set<RoleEnum> CREATABLE_TYPES = Set.of(RoleEnum.ROLE_ADMIN, RoleEnum.ROLE_MODERATOR);
 
     @Override
-    public Set<RoleEntity> getForAssignment(Collection<Long> roleIds) {
+    public Set<RoleEntity> getForAssignment(String accountId, Collection<Long> roleIds) {
         Set<Long> ids = new HashSet<>(roleIds);
-        List<RoleEntity> found = roleRepository.findAllByIdInAndAccountId(ids, CurrentUser.accountId());
+        List<RoleEntity> found = roleRepository.findAllByIdInAndAccountId(ids, accountId);
         if (found.size() != ids.size()) {
             throw new DataNotFoundException("Role not found for some of these ids " + ids);
         }
@@ -67,7 +67,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public RoleDTO save(RoleDTO roleDTO) {
-        String accountId = CurrentUser.accountId();
+        String accountId = roleDTO.getAccountId();
         if (roleDTO.getCode() == null || !CREATABLE_TYPES.contains(roleDTO.getCode())) { // Set.of rejects null lookups
             throw new BadRequestException("Role type (code) must be ROLE_ADMIN or ROLE_MODERATOR");
         }
@@ -89,10 +89,11 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public RoleDTO update(RoleDTO newroleDTO) {
-        checkUpdatedRoleIsExist(newroleDTO);
-        RoleEntity role = findInMyAccount(newroleDTO.getId());
-        checkCanChange(role);
+    public RoleDTO update(RoleDTO newroleDTO, UserEntity actor) {
+        String accountId = newroleDTO.getAccountId();
+        checkUpdatedRoleIsExist(accountId, newroleDTO);
+        RoleEntity role = findInAccount(accountId, newroleDTO.getId());
+        checkCanChange(role, actor);
         if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newroleDTO.getName()))) {
             role.setName(newroleDTO.getName().trim());
         }
@@ -106,8 +107,8 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public void delete(Long roleId) {
-        RoleEntity role = findInMyAccount(roleId);
+    public void delete(String accountId, Long roleId) {
+        RoleEntity role = findInAccount(accountId, roleId);
         if (Boolean.TRUE.equals(role.getIsDefault())) {
             throw new BadRequestException("The Super Admin and Admin roles of an account cannot be deleted");
         }
@@ -118,47 +119,48 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public RoleDTO findById(Long id) {
-        return AppMapper.roleEntityToDTO(findInMyAccount(id));
+    public RoleDTO findById(String accountId, Long id) {
+        return AppMapper.roleEntityToDTO(findInAccount(accountId, id));
     }
 
     @Override
-    public List<RoleDTO> findAll() {
-        return roleRepository.findAllByAccountId(CurrentUser.accountId()).stream().map(AppMapper::roleEntityToDTO).collect(Collectors.toList());
+    public List<RoleDTO> findAll(String accountId) {
+        return roleRepository.findAllByAccountId(accountId).stream().map(AppMapper::roleEntityToDTO).collect(Collectors.toList());
     }
 
-    private void checkUpdatedRoleIsExist(RoleDTO roleDTO) {
+    private void checkUpdatedRoleIsExist(String accountId, RoleDTO roleDTO) {
         String name = StringUtils.trimToNull(roleDTO.getName());
-        if (name != null && roleRepository.existsByAccountIdAndNameIgnoreCaseAndIdNot(CurrentUser.accountId(), name, roleDTO.getId())) {
+        if (name != null && roleRepository.existsByAccountIdAndNameIgnoreCaseAndIdNot(accountId, name, roleDTO.getId())) {
             throw new DuplicateException("Role Already exist !!");
         }
     }
 
     @Override
-    public RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO) {
-        RoleEntity role = findInMyAccount(rolePermissionRequestDTO.getRoleId());
-        checkCanChange(role);
+    public RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, UserEntity actor) {
+        String accountId = rolePermissionRequestDTO.getAccountId();
+        RoleEntity role = findInAccount(accountId, rolePermissionRequestDTO.getRoleId());
+        checkCanChange(role, actor);
         // getPermissionById only finds permissions of this account
         role.getPermissions().addAll(rolePermissionRequestDTO.getPermissionIds().stream().distinct()
-                .map(permissionService::getPermissionById).collect(Collectors.toSet()));
+                .map(id -> permissionService.getPermissionById(accountId, id)).collect(Collectors.toSet()));
         return AppMapper.roleEntityToRolePermissionResponseDTO(roleRepository.save(role));
     }
 
     @Override
-    public List<PermissionDTO> getPermissionByRoleIds(Set<Long> roleIds) {
-        return roleRepository.findAllByIdInAndAccountId(roleIds, CurrentUser.accountId()).stream()
+    public List<PermissionDTO> getPermissionByRoleIds(String accountId, Set<Long> roleIds) {
+        return roleRepository.findAllByIdInAndAccountId(roleIds, accountId).stream()
                 .flatMap(roleEntity -> roleEntity.getPermissions().stream())
                 .map(AppMapper::permissionEntityToDTO).collect(Collectors.toList());
     }
 
-    private RoleEntity findInMyAccount(Long id) {
-        return roleRepository.findByIdAndAccountId(id, CurrentUser.accountId())
+    private RoleEntity findInAccount(String accountId, Long id) {
+        return roleRepository.findByIdAndAccountId(id, accountId)
                 .orElseThrow(() -> new DataNotFoundException("Role not found for this id" + id));
     }
 
     // An Admin must not be able to change the role that outranks them.
-    private static void checkCanChange(RoleEntity role) {
-        if (role.getCode() == RoleEnum.ROLE_SUPER_ADMIN && !CurrentUser.isSuperAdmin()) {
+    private static void checkCanChange(RoleEntity role, UserEntity actor) {
+        if (role.getCode() == RoleEnum.ROLE_SUPER_ADMIN && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
             throw new AccessDeniedException("Only a Super Admin can change the Super Admin role");
         }
     }

@@ -9,7 +9,6 @@ import com.mycompany.authenticationservices.exception.DuplicateException;
 import com.mycompany.authenticationservices.mapper.AppMapper;
 import com.mycompany.authenticationservices.repository.PermissionRepository;
 import com.mycompany.authenticationservices.repository.RoleRepository;
-import com.mycompany.authenticationservices.security.CurrentUser;
 import com.mycompany.authenticationservices.service.PermissionService;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -31,15 +30,15 @@ public class PermissionServiceImpl implements PermissionService {
     private final RoleRepository roleRepository;
 
     @Override
-    public PermissionEntity getPermissionById(Long id) {
-        return permissionRepository.findByIdAndAccountId(id, CurrentUser.accountId())
+    public PermissionEntity getPermissionById(String accountId, Long id) {
+        return permissionRepository.findByIdAndAccountId(id, accountId)
                 .orElseThrow(() -> new DataNotFoundException("Permission not found for this id" + id));
     }
 
     @Override
     @Transactional
     public PermissionDTO save(PermissionDTO permissionDTO) {
-        String accountId = CurrentUser.accountId();
+        String accountId = permissionDTO.getAccountId();
         if (permissionRepository.existsByAccountIdAndNameIgnoreCase(accountId, permissionDTO.getName())) {
             throw new DuplicateException("Permission Already exist !!");
         }
@@ -59,8 +58,8 @@ public class PermissionServiceImpl implements PermissionService {
     }
 
     @Override
-    public List<PermissionDTO> getPermissions() {
-        return permissionRepository.findAllByAccountId(CurrentUser.accountId()).stream().map(AppMapper::permissionEntityToDTO).collect(Collectors.toList());
+    public List<PermissionDTO> getPermissions(String accountId) {
+        return permissionRepository.findAllByAccountId(accountId).stream().map(AppMapper::permissionEntityToDTO).collect(Collectors.toList());
     }
 
     private void checkUpdatedPermissionIsExist(String accountId, PermissionDTO permissionDTO) {
@@ -72,7 +71,7 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     public PermissionDTO update(PermissionDTO newpermissionDTO) {
-        String accountId = CurrentUser.accountId();
+        String accountId = newpermissionDTO.getAccountId();
         checkUpdatedPermissionIsExist(accountId, newpermissionDTO);
         return AppMapper.permissionEntityToDTO(permissionRepository.findByIdAndAccountId(newpermissionDTO.getId(), accountId).map(permission -> {
             if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newpermissionDTO.getName()))) {
@@ -93,8 +92,8 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     @Transactional
-    public void delete(Long permissionId) {
-        PermissionEntity permission = getPermissionById(permissionId);
+    public void delete(String accountId, Long permissionId) {
+        PermissionEntity permission = getPermissionById(accountId, permissionId);
         // Unlink from roles first: role_permission references the permission.
         List<RoleEntity> roles = roleRepository.findAllByPermissions_Id(permission.getId());
         roles.forEach(role -> role.getPermissions().remove(permission));

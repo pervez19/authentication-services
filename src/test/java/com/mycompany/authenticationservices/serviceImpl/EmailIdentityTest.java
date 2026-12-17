@@ -10,11 +10,7 @@ import com.mycompany.authenticationservices.security.TokenRevocationService;
 import com.mycompany.authenticationservices.service.RoleService;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.enums.RoleEnum;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -38,17 +34,8 @@ class EmailIdentityTest {
     private final UserDetailsServiceImpl service =
             new UserDetailsServiceImpl(repository, mock(RoleService.class), revocation, profiles, encoder);
 
-    @BeforeEach
-    void signInAsSuperAdminOfAcc1() {
-        UserEntity admin = activeUser("owner@example.com").setId(99L).setAccountId("ACC-1")
-                .setRoles(Set.of(new RoleEntity().setCode(RoleEnum.ROLE_SUPER_ADMIN)));
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(admin, null, List.of()));
-    }
-
-    @AfterEach
-    void signOut() {
-        SecurityContextHolder.clearContext();
-    }
+    private final UserEntity admin = activeUser("owner@example.com").setId(99L).setAccountId("ACC-1")
+            .setRoles(Set.of(new RoleEntity().setCode(RoleEnum.ROLE_SUPER_ADMIN)));
 
     @Test
     void springSecurityUsernameIsTheEmail() {
@@ -78,10 +65,11 @@ class EmailIdentityTest {
         SignupDTO signup = new SignupDTO();
         signup.setEmail("  Alice@Example.COM ");
         signup.setName("Alice Smith");
+        signup.setAccountId("ACC-1");
         signup.setPassword("secret123");
         signup.setRoles(List.of());
 
-        UserDTO created = service.createUser(signup);
+        UserDTO created = service.createUser(signup, admin);
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(repository).save(saved.capture());
@@ -99,7 +87,7 @@ class EmailIdentityTest {
         signup.setName("Alice");
         signup.setPassword("secret123");
         signup.setRoles(List.of());
-        assertThatThrownBy(() -> service.createUser(signup)).isInstanceOf(DuplicateException.class);
+        assertThatThrownBy(() -> service.createUser(signup, admin)).isInstanceOf(DuplicateException.class);
     }
 
     @Test
@@ -109,15 +97,15 @@ class EmailIdentityTest {
         when(repository.findByEmailIgnoreCaseAndIdNot(any(), any())).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        UserDTO patch = new UserDTO().setId(1L).setEmail("alice@example.com").setName("  Alice Johnson ");
-        assertThat(service.patchUser(patch, 1L).getName()).isEqualTo("Alice Johnson");
+        UserDTO patch = new UserDTO().setId(1L).setEmail("alice@example.com").setName("  Alice Johnson ").setAccountId("ACC-1");
+        assertThat(service.patchUser(patch, 1L, admin).getName()).isEqualTo("Alice Johnson");
     }
 
     @Test
     void deletingUserRevokesTokensByEmail() {
         UserEntity alice = activeUser("alice@example.com");
         when(repository.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(alice));
-        service.deleteById(1L);
+        service.deleteById("ACC-1", 1L, admin);
         verify(profiles).deleteByUser(alice); // profile removed with the user
         verify(revocation).revokeAllTokensOf("alice@example.com");
     }

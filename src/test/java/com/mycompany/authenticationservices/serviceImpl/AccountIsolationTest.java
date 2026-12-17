@@ -16,12 +16,9 @@ import com.mycompany.authenticationservices.repository.RoleRepository;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import com.mycompany.authenticationservices.security.TokenRevocationService;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.HashSet;
@@ -47,118 +44,112 @@ class AccountIsolationTest {
     private final UserDetailsServiceImpl userService = new UserDetailsServiceImpl(
             users, roleService, mock(TokenRevocationService.class), mock(UserProfileRepository.class), encoder);
 
-    @AfterEach
-    void signOut() {
-        SecurityContextHolder.clearContext();
-    }
-
     @Test
     void roleOfAnotherAccountIsNotFound() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(roles.findByIdAndAccountId(7L, "ACC-1")).thenReturn(Optional.empty()); // role 7 belongs to ACC-2
-        assertThatThrownBy(() -> roleService.findById(7L)).isInstanceOf(DataNotFoundException.class);
-        assertThatThrownBy(() -> roleService.delete(7L)).isInstanceOf(DataNotFoundException.class);
+        assertThatThrownBy(() -> roleService.findById("ACC-1", 7L)).isInstanceOf(DataNotFoundException.class);
+        assertThatThrownBy(() -> roleService.delete("ACC-1", 7L)).isInstanceOf(DataNotFoundException.class);
     }
 
     @Test
     void permissionOfAnotherAccountCannotBeAssigned() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_MODERATOR)));
         when(permissions.findByIdAndAccountId(50L, "ACC-1")).thenReturn(Optional.empty()); // permission 50 is ACC-2's
-        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of(50L));
-        assertThatThrownBy(() -> roleService.updateRolePermission(request)).isInstanceOf(DataNotFoundException.class);
+        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of(50L)).setAccountId("ACC-1");
+        assertThatThrownBy(() -> roleService.updateRolePermission(request, me)).isInstanceOf(DataNotFoundException.class);
     }
 
     @Test
-    void usersOfAnotherAccountCannotBeListed() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
-        assertThatThrownBy(() -> userService.getByAccountId("ACC-2")).isInstanceOf(AccessDeniedException.class);
+    void userOfAnotherAccountIsNotFound() {
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(users.findByIdAndAccountId(5L, "ACC-1")).thenReturn(Optional.empty()); // user 5 is ACC-2's
-        assertThatThrownBy(() -> userService.getById(5L)).isInstanceOf(DataNotFoundException.class);
+        assertThatThrownBy(() -> userService.getById("ACC-1", 5L)).isInstanceOf(DataNotFoundException.class);
     }
 
     @Test
     void adminCannotGrantSuperAdminRole() {
-        signIn(RoleEnum.ROLE_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN);
         when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(user(2L, RoleEnum.ROLE_ADMIN)));
         when(users.findByEmailIgnoreCaseAndIdNot(any(), any())).thenReturn(Optional.empty());
         when(roles.findAllByIdInAndAccountId(Set.of(1L), "ACC-1")).thenReturn(List.of(role(RoleEnum.ROLE_SUPER_ADMIN)));
-        UserDTO patch = new UserDTO().setRoleIds(List.of(1L));
-        assertThatThrownBy(() -> userService.patchUser(patch, 2L)).isInstanceOf(AccessDeniedException.class);
+        UserDTO patch = new UserDTO().setRoleIds(List.of(1L)).setAccountId("ACC-1");
+        assertThatThrownBy(() -> userService.patchUser(patch, 2L, me)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void adminCannotChangeSuperAdminRoleOrUser() {
-        signIn(RoleEnum.ROLE_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN);
         when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_SUPER_ADMIN)));
-        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of());
-        assertThatThrownBy(() -> roleService.updateRolePermission(request)).isInstanceOf(AccessDeniedException.class);
+        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of()).setAccountId("ACC-1");
+        assertThatThrownBy(() -> roleService.updateRolePermission(request, me)).isInstanceOf(AccessDeniedException.class);
 
         when(users.findByIdAndAccountId(3L, "ACC-1")).thenReturn(Optional.of(user(3L, RoleEnum.ROLE_SUPER_ADMIN)));
-        assertThatThrownBy(() -> userService.deleteById(3L)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> userService.deleteById("ACC-1", 3L, me)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void lastSuperAdminCannotBeDeleted() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(users.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(user(1L, RoleEnum.ROLE_SUPER_ADMIN)));
         when(users.countByAccountIdAndRoles_Code("ACC-1", RoleEnum.ROLE_SUPER_ADMIN)).thenReturn(1L);
-        assertThatThrownBy(() -> userService.deleteById(1L)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> userService.deleteById("ACC-1", 1L, me)).isInstanceOf(BadRequestException.class);
     }
 
     @Test
     void defaultRolesCannotBeDeleted() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_ADMIN).setIsDefault(true)));
-        assertThatThrownBy(() -> roleService.delete(1L)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> roleService.delete("ACC-1", 1L)).isInstanceOf(BadRequestException.class);
     }
 
     @Test
     void roleOfAnotherAccountCannotBeAssignedToUser() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(user(2L, RoleEnum.ROLE_MODERATOR)));
         when(users.findByEmailIgnoreCaseAndIdNot(any(), any())).thenReturn(Optional.empty());
         when(roles.findAllByIdInAndAccountId(Set.of(1L, 9L), "ACC-1")).thenReturn(List.of(role(RoleEnum.ROLE_ADMIN))); // 9 is ACC-2's
-        UserDTO patch = new UserDTO().setRoleIds(List.of(1L, 9L));
-        assertThatThrownBy(() -> userService.patchUser(patch, 2L)).isInstanceOf(DataNotFoundException.class);
+        UserDTO patch = new UserDTO().setRoleIds(List.of(1L, 9L)).setAccountId("ACC-1");
+        assertThatThrownBy(() -> userService.patchUser(patch, 2L, me)).isInstanceOf(DataNotFoundException.class);
     }
 
     @Test
     void accountCreatesNamedRolesOfTypeAdminOrModeratorOnly() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(roles.save(any())).thenAnswer(inv -> ((RoleEntity) inv.getArgument(0)).setId(10L)); // the DB assigns an id
 
         // a second ADMIN-type role next to the default "Admin" is fine; the default flag cannot be forged
-        RoleDTO sales = roleService.save(new RoleDTO().setName(" Sales Manager ").setCode(RoleEnum.ROLE_ADMIN).setIsDefault(true));
+        RoleDTO sales = roleService.save(new RoleDTO().setName(" Sales Manager ").setCode(RoleEnum.ROLE_ADMIN).setIsDefault(true).setAccountId("ACC-1"));
         assertThat(sales.getName()).isEqualTo("Sales Manager");
         assertThat(sales.getIsDefault()).isFalse();
-        assertThat(roleService.save(new RoleDTO().setName("Support").setCode(RoleEnum.ROLE_MODERATOR)).getCode())
+        assertThat(roleService.save(new RoleDTO().setName("Support").setCode(RoleEnum.ROLE_MODERATOR).setAccountId("ACC-1")).getCode())
                 .isEqualTo(RoleEnum.ROLE_MODERATOR);
 
-        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("Owner 2").setCode(RoleEnum.ROLE_SUPER_ADMIN)))
+        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("Owner 2").setCode(RoleEnum.ROLE_SUPER_ADMIN).setAccountId("ACC-1")))
                 .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("No type")))
+        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("No type").setAccountId("ACC-1")))
                 .isInstanceOf(BadRequestException.class);
 
         when(roles.existsByAccountIdAndNameIgnoreCase("ACC-1", "support")).thenReturn(true); // DB match ignores case
-        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("support").setCode(RoleEnum.ROLE_MODERATOR)))
+        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("support").setCode(RoleEnum.ROLE_MODERATOR).setAccountId("ACC-1")))
                 .isInstanceOf(com.mycompany.authenticationservices.exception.DuplicateException.class);
     }
 
     @Test
     void createdUserJoinsCreatorsAccountWithHashedPassword() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(users.findByEmail(any())).thenReturn(Optional.empty());
         when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(encoder.encode("secret123")).thenReturn("hashed");
         SignupDTO request = new SignupDTO();
         request.setId(1L); // must not overwrite user 1
-        request.setAccountId("ACC-2"); // must not join another account
+        request.setAccountId("ACC-1"); // the controller puts the URL account here
         request.setName("Bob");
         request.setEmail("bob@example.com");
         request.setPassword("secret123");
 
-        userService.createUser(request);
+        userService.createUser(request, me);
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(users).save(saved.capture());
@@ -195,13 +186,13 @@ class AccountIsolationTest {
 
     @Test
     void newPermissionBelongsToAccountAndGoesToDefaultRoles() {
-        signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         RoleEntity superAdmin = role(RoleEnum.ROLE_SUPER_ADMIN);
         RoleEntity admin = role(RoleEnum.ROLE_ADMIN);
         when(roles.findAllByAccountIdAndIsDefaultTrue("ACC-1")).thenReturn(List.of(superAdmin, admin));
         when(permissions.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        permissionService.save(new PermissionDTO(77L, "Export", "export-report", null, null));
+        permissionService.save(new PermissionDTO(77L, "Export", "export-report", null, null, "ACC-1"));
 
         ArgumentCaptor<PermissionEntity> saved = ArgumentCaptor.forClass(PermissionEntity.class);
         verify(permissions).save(saved.capture());
@@ -211,9 +202,8 @@ class AccountIsolationTest {
         assertThat(admin.getPermissions()).contains(saved.getValue());
     }
 
-    private static void signIn(RoleEnum role) {
-        UserEntity me = user(100L, role);
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(me, null, List.of()));
+    private static UserEntity signIn(RoleEnum role) {
+        return user(100L, role);
     }
 
     private static UserEntity user(Long id, RoleEnum role) {

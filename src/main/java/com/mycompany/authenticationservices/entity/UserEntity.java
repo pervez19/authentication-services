@@ -78,6 +78,10 @@ public class UserEntity extends AuditModel<Long> implements Serializable, UserDe
     private Set<RoleEntity> roles = new HashSet<>();
 
 
+    public boolean hasRole(com.mycompany.authenticationservices.enums.RoleEnum code) {
+        return roles.stream().anyMatch(role -> role.getCode() == code);
+    }
+
     /** Users sign in with their email: Spring Security's "username" is the email. */
     @Override
     @JsonIgnore

@@ -7,30 +7,31 @@ import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionRequestDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionResponseDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
+import com.mycompany.authenticationservices.entity.UserEntity;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-/** Roles of the signed-in user's account. */
+/** Roles of one account; {@code actor} is the signed-in user making the change. */
 public interface RoleService {
     /** Roles of this account with the given ids, for assigning to a user; fails if any is not this account's. */
-    Set<RoleEntity> getForAssignment(Collection<Long> roleIds);
+    Set<RoleEntity> getForAssignment(String accountId, Collection<Long> roleIds);
 
     /** Creates the Super Admin and Admin roles of a new account, both with all its permissions; returns Super Admin. */
     RoleEntity createDefaultRoles(String accountId);
 
     RoleDTO save(RoleDTO roleDTO);
 
-    RoleDTO update(RoleDTO newroleDTO);
+    RoleDTO update(RoleDTO newroleDTO, UserEntity actor);
 
-    void delete(Long roleId);
+    void delete(String accountId, Long roleId);
 
-    RoleDTO findById(Long id);
+    RoleDTO findById(String accountId, Long id);
 
-    List<RoleDTO> findAll();
+    List<RoleDTO> findAll(String accountId);
 
-    RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO);
+    RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, UserEntity actor);
 
-    List<PermissionDTO> getPermissionByRoleIds(Set<Long> roleIds);
+    List<PermissionDTO> getPermissionByRoleIds(String accountId, Set<Long> roleIds);
 }

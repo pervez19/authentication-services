@@ -15,4 +15,5 @@ public class PermissionDTO {
     private String value;
     private String description;
     private String url;
+    private String accountId; // set by the controller from the URL, never trusted from the body
 }

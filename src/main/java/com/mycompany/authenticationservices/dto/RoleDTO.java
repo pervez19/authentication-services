@@ -26,4 +26,5 @@ public class RoleDTO {
     private String description;
     private String welcomePageURL;
     private Boolean isDefault; // read-only: ignored on create/update
+    private String accountId; // set by the controller from the URL, never trusted from the body
 }

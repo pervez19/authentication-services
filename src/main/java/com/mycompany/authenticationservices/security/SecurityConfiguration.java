@@ -1,6 +1,12 @@
 package com.mycompany.authenticationservices.security;
 
+import com.mycompany.authenticationservices.entity.UserEntity;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+
+import java.util.function.Supplier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -36,12 +42,19 @@ public class SecurityConfiguration {
 			.and()
 			.authorizeHttpRequests()
 			.requestMatchers(AUTH_WHITELIST).permitAll()
+			// Tenant boundary: the {accountId} in the URL must be the account of the token's user.
+			.requestMatchers("/api/v1/*/account/{accountId}/**").access(SecurityConfiguration::isTokenAccount)
 			.anyRequest()
 			.authenticated();
 
 		return http.build();
 	}
 
+
+	static AuthorizationDecision isTokenAccount(Supplier<Authentication> authentication, RequestAuthorizationContext context) {
+		return new AuthorizationDecision(authentication.get().getPrincipal() instanceof UserEntity user
+				&& user.getAccountId().equals(context.getVariables().get("accountId")));
+	}
 
 	private static final String[] AUTH_WHITELIST = {
 		"/api/v1/auth/signin",

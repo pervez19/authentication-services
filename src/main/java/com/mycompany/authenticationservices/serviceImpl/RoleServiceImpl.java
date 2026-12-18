@@ -62,7 +62,7 @@ public class RoleServiceImpl implements RoleService {
 
     private static RoleEntity newRole(String accountId, RoleEnum code, String name, Set<PermissionEntity> permissions) {
         return new RoleEntity().setAccountId(accountId).setCode(code).setName(name)
-                .setPermissions(new HashSet<>(permissions)).setIsDeleted(false).setIsDefault(true);
+                .setPermissions(new HashSet<>(permissions)).setIsDefault(true); // isDeleted defaults to false
     }
 
     @Override
@@ -83,8 +83,8 @@ public class RoleServiceImpl implements RoleService {
                 .setAccountId(accountId)
                 .setName(name)
                 .setPermissions(new HashSet<>())
-                .setIsDeleted(false)
                 .setIsDefault(false); // only the roles created with the account are default
+        role.setIsDeleted(false);
         return RoleMapper.entityToDto().map(roleRepository.save(role));
     }
 

@@ -16,7 +16,7 @@ import lombok.Data;
 @Entity(name = "user_profile")
 @EntityListeners(AuditingEntityListener.class)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
-public class UserProfileEntity extends AuditModel<Long> implements Serializable {
+public class UserProfileEntity extends SoftDeleteModel<Long> implements Serializable {
 
 	private static final long serialVersionUID = -2723166795835115030L;
 
@@ -41,6 +41,4 @@ public class UserProfileEntity extends AuditModel<Long> implements Serializable 
 	@Enumerated(EnumType.STRING)
 	private Religion religion;
 
-	@Column(name = "is_deleted")
-	private Boolean isDeleted;
 }

@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @Table(uniqueConstraints = {
         @UniqueConstraint(columnNames = "email")
 })
-public class UserEntity extends AuditModel<Long> implements Serializable, UserDetails {
+public class UserEntity extends SoftDeleteModel<Long> implements Serializable, UserDetails {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
@@ -68,8 +68,6 @@ public class UserEntity extends AuditModel<Long> implements Serializable, UserDe
     @Column(name = "account_non_locked")
     private boolean accountNonLocked = true;
 
-    @Column(name = "is_deleted")
-    private boolean isDeleted;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_role", joinColumns = {

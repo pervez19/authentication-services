@@ -16,7 +16,7 @@ import java.util.Set;
 @Entity(name = "role")
 @Accessors(chain = true)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
-public class RoleEntity extends AuditModel<Long> implements Serializable {
+public class RoleEntity extends SoftDeleteModel<Long> implements Serializable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.AUTO)
@@ -45,8 +45,6 @@ public class RoleEntity extends AuditModel<Long> implements Serializable {
 			inverseJoinColumns = { @JoinColumn(name = "permission_id", updatable = true) })
 	private Set<PermissionEntity> permissions = new HashSet<>();
 
-	@Column(name = "is_deleted")
-	private Boolean isDeleted;
 
 	// The Super Admin and Admin roles created with the account: cannot be deleted, get every new permission.
 	@Column(name = "is_default", nullable = false)

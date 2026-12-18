@@ -6,6 +6,7 @@ import java.util.Map;
 import com.mycompany.authenticationservices.dto.ErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.convert.ConversionFailedException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import io.jsonwebtoken.JwtException;
 import org.springframework.security.access.AccessDeniedException;
@@ -47,6 +48,14 @@ public class ControllerExceptionHandler {
     public ErrorResponse handleBadRequestException(Exception ex) {
         log.debug(ex.getMessage(), ex);
         return new ErrorResponse("error",String.valueOf(HttpStatus.BAD_REQUEST.value()), ex.getMessage(), System.currentTimeMillis());
+    }
+
+    // Two requests changed the same row at once (@Version in SoftDeleteModel): the later one must reload.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse optimisticLockException(OptimisticLockingFailureException ex) {
+        log.debug(ex.getMessage(), ex);
+        return new ErrorResponse("error",String.valueOf(HttpStatus.CONFLICT.value()), "This record was changed by someone else. Please reload it and try again.", System.currentTimeMillis());
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

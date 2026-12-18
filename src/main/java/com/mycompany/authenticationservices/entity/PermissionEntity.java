@@ -14,7 +14,7 @@ import java.io.Serializable;
 @Entity(name = "permission")
 @EntityListeners(AuditingEntityListener.class)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
-public class PermissionEntity extends AuditModel<Long> implements Serializable {
+public class PermissionEntity extends SoftDeleteModel<Long> implements Serializable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.AUTO)
@@ -26,6 +26,4 @@ public class PermissionEntity extends AuditModel<Long> implements Serializable {
 	private String value;
 	private String description;
 	private String url;
-	@Column(name = "is_deleted")
-	private Boolean isDeleted;
 }

@@ -38,6 +38,7 @@ public class JwtTokenServiceTest {
         assertThat(claims.getSubject()).isEqualTo("alice@example.com");
         assertThat(claims.getId()).isNotBlank();
         assertThat(claims.getIssuedAt()).isNotNull();
+        assertThat(claims.get(JwtTokenService.USER_ID_CLAIM, Long.class)).isEqualTo(42L);
     }
 
     @Test
@@ -118,7 +119,7 @@ public class JwtTokenServiceTest {
     }
 
     private static UsernamePasswordAuthenticationToken login(String username) {
-        return new UsernamePasswordAuthenticationToken(new UserEntity().setEmail(username), null);
+        return new UsernamePasswordAuthenticationToken(new UserEntity().setEmail(username).setId(42L), null);
     }
 
     public static JwtConfig config(KeyPair keys) {

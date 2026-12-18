@@ -121,6 +121,7 @@ A request travels through these layers, top to bottom. Each layer has one job.
   | id          unique id (jti)       |     | id          unique id (jti)       |
   | email       alice@acme.com        |     | email       alice@acme.com        |
   | account_id  ACC-1                 |     | type        refresh               |
+  | user_id     42  (never changes)   |     |                                   |
   | authorities ROLE_ADMIN,           |     |                                   |
   |             read-users, ...       |     | used ONLY to get a new access     |
   | expires     in 1 hour             |     | token; rejected everywhere else   |

@@ -1,5 +1,6 @@
 package com.mycompany.authenticationservices.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
@@ -16,6 +17,7 @@ public class LoginResponseDTO {
     private String email;
     private String token;
     private Integer tokenDuration;
+    @JsonIgnore // never in the body, where page scripts could read it: the controller sends it as an HttpOnly cookie
     private String refreshToken;
     private Integer refreshTokenDuration;
     private List roles;

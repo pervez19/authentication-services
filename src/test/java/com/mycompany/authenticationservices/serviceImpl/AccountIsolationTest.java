@@ -57,7 +57,7 @@ class AccountIsolationTest {
         UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_MODERATOR)));
         when(permissions.findByIdAndAccountId(50L, "ACC-1")).thenReturn(Optional.empty()); // permission 50 is ACC-2's
-        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of(50L)).setAccountId("ACC-1");
+        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of(50L));
         assertThatThrownBy(() -> roleService.updateRolePermission(request, me)).isInstanceOf(DataNotFoundException.class);
     }
 
@@ -74,7 +74,7 @@ class AccountIsolationTest {
         when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(user(2L, RoleEnum.ROLE_ADMIN)));
         when(users.findByEmailIgnoreCaseAndIdNot(any(), any())).thenReturn(Optional.empty());
         when(roles.findAllByIdInAndAccountId(Set.of(1L), "ACC-1")).thenReturn(List.of(role(RoleEnum.ROLE_SUPER_ADMIN)));
-        UserDTO patch = new UserDTO().setRoleIds(List.of(1L)).setAccountId("ACC-1");
+        UserDTO patch = new UserDTO().setRoleIds(List.of(1L));
         assertThatThrownBy(() -> userService.patchUser(patch, 2L, me)).isInstanceOf(AccessDeniedException.class);
     }
 
@@ -82,11 +82,11 @@ class AccountIsolationTest {
     void adminCannotChangeSuperAdminRoleOrUser() {
         UserEntity me = signIn(RoleEnum.ROLE_ADMIN);
         when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_SUPER_ADMIN)));
-        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of()).setAccountId("ACC-1");
+        RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of());
         assertThatThrownBy(() -> roleService.updateRolePermission(request, me)).isInstanceOf(AccessDeniedException.class);
 
         when(users.findByIdAndAccountId(3L, "ACC-1")).thenReturn(Optional.of(user(3L, RoleEnum.ROLE_SUPER_ADMIN)));
-        assertThatThrownBy(() -> userService.deleteById("ACC-1", 3L, me)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> userService.deleteById(3L, me)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
@@ -94,7 +94,7 @@ class AccountIsolationTest {
         UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(users.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(user(1L, RoleEnum.ROLE_SUPER_ADMIN)));
         when(users.countByAccountIdAndRoles_Code("ACC-1", RoleEnum.ROLE_SUPER_ADMIN)).thenReturn(1L);
-        assertThatThrownBy(() -> userService.deleteById("ACC-1", 1L, me)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> userService.deleteById(1L, me)).isInstanceOf(BadRequestException.class);
     }
 
     @Test
@@ -110,7 +110,7 @@ class AccountIsolationTest {
         when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(user(2L, RoleEnum.ROLE_MODERATOR)));
         when(users.findByEmailIgnoreCaseAndIdNot(any(), any())).thenReturn(Optional.empty());
         when(roles.findAllByIdInAndAccountId(Set.of(1L, 9L), "ACC-1")).thenReturn(List.of(role(RoleEnum.ROLE_ADMIN))); // 9 is ACC-2's
-        UserDTO patch = new UserDTO().setRoleIds(List.of(1L, 9L)).setAccountId("ACC-1");
+        UserDTO patch = new UserDTO().setRoleIds(List.of(1L, 9L));
         assertThatThrownBy(() -> userService.patchUser(patch, 2L, me)).isInstanceOf(DataNotFoundException.class);
     }
 
@@ -120,19 +120,19 @@ class AccountIsolationTest {
         when(roles.save(any())).thenAnswer(inv -> ((RoleEntity) inv.getArgument(0)).setId(10L)); // the DB assigns an id
 
         // a second ADMIN-type role next to the default "Admin" is fine; the default flag cannot be forged
-        RoleDTO sales = roleService.save(new RoleDTO().setName(" Sales Manager ").setCode(RoleEnum.ROLE_ADMIN).setIsDefault(true).setAccountId("ACC-1"));
+        RoleDTO sales = roleService.save("ACC-1", new RoleDTO().setName(" Sales Manager ").setCode(RoleEnum.ROLE_ADMIN).setIsDefault(true));
         assertThat(sales.getName()).isEqualTo("Sales Manager");
         assertThat(sales.getIsDefault()).isFalse();
-        assertThat(roleService.save(new RoleDTO().setName("Support").setCode(RoleEnum.ROLE_MODERATOR).setAccountId("ACC-1")).getCode())
+        assertThat(roleService.save("ACC-1", new RoleDTO().setName("Support").setCode(RoleEnum.ROLE_MODERATOR)).getCode())
                 .isEqualTo(RoleEnum.ROLE_MODERATOR);
 
-        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("Owner 2").setCode(RoleEnum.ROLE_SUPER_ADMIN).setAccountId("ACC-1")))
+        assertThatThrownBy(() -> roleService.save("ACC-1", new RoleDTO().setName("Owner 2").setCode(RoleEnum.ROLE_SUPER_ADMIN)))
                 .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("No type").setAccountId("ACC-1")))
+        assertThatThrownBy(() -> roleService.save("ACC-1", new RoleDTO().setName("No type")))
                 .isInstanceOf(BadRequestException.class);
 
         when(roles.existsByAccountIdAndNameIgnoreCase("ACC-1", "support")).thenReturn(true); // DB match ignores case
-        assertThatThrownBy(() -> roleService.save(new RoleDTO().setName("support").setCode(RoleEnum.ROLE_MODERATOR).setAccountId("ACC-1")))
+        assertThatThrownBy(() -> roleService.save("ACC-1", new RoleDTO().setName("support").setCode(RoleEnum.ROLE_MODERATOR)))
                 .isInstanceOf(com.mycompany.authenticationservices.exception.DuplicateException.class);
     }
 
@@ -144,7 +144,6 @@ class AccountIsolationTest {
         when(encoder.encode("secret123")).thenReturn("hashed");
         SignupDTO request = new SignupDTO();
         request.setId(1L); // must not overwrite user 1
-        request.setAccountId("ACC-1"); // the controller puts the URL account here
         request.setName("Bob");
         request.setEmail("bob@example.com");
         request.setPassword("secret123");
@@ -192,7 +191,7 @@ class AccountIsolationTest {
         when(roles.findAllByAccountIdAndIsDefaultTrue("ACC-1")).thenReturn(List.of(superAdmin, admin));
         when(permissions.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        permissionService.save(new PermissionDTO(77L, "Export", "export-report", null, null, "ACC-1"));
+        permissionService.save("ACC-1", new PermissionDTO(77L, "Export", "export-report", null, null, "ACC-1"));
 
         ArgumentCaptor<PermissionEntity> saved = ArgumentCaptor.forClass(PermissionEntity.class);
         verify(permissions).save(saved.capture());

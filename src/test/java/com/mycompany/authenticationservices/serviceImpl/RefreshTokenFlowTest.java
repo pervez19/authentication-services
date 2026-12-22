@@ -51,6 +51,7 @@ class RefreshTokenFlowTest {
 
         assertThat(jwt.parseAccessToken(response.getToken()).getSubject()).isEqualTo("alice@example.com");
         Claims newRefresh = jwt.parseRefreshToken(response.getRefreshToken());
+        assertThat(jwt.sessionStart(newRefresh)).isEqualTo(jwt.sessionStart(jwt.parseRefreshToken(refresh)));
         assertThat(newRefresh.getId()).isNotEqualTo(jwt.parseRefreshToken(refresh).getId());
         verify(revocation).markUsed(argThat(c -> c.getId().equals(jwt.parseRefreshToken(refresh).getId())));
     }
@@ -87,6 +88,13 @@ class RefreshTokenFlowTest {
         String access = jwt.doGenerateToken(new UsernamePasswordAuthenticationToken(alice, null));
         service.logout(access, refreshTokenFor(alice));
         verify(revocation, times(2)).revokeToken(any());
+    }
+
+    @Test
+    void logoutWithAnExpiredAccessTokenStillRevokesTheRefreshToken() {
+        service.logout("expired-or-invalid", refreshTokenFor(alice));
+        service.logout(null, null);
+        verify(revocation, times(1)).revokeToken(any());
     }
 
     private String refreshTokenFor(UserEntity user) {

@@ -16,7 +16,6 @@ public class RoleMapper {
     public EntityDtoMapper<RoleDTO, RoleEntity> dtoToEntity() {
         return dto -> new RoleEntity()
                 .setId(dto.getId())
-                .setAccountId(dto.getAccountId())
                 .setName(dto.getName())
                 .setCode(dto.getCode())
                 .setDescription(dto.getDescription())

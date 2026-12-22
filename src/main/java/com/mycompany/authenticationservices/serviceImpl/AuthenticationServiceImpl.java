@@ -14,6 +14,7 @@ import com.mycompany.authenticationservices.service.AuthenticationService;
 import com.mycompany.authenticationservices.service.RoleService;
 import com.mycompany.authenticationservices.service.UserService;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.UnsupportedJwtException;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
+import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
@@ -53,7 +55,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
         UserEntity user = (UserEntity) userService.loadUserByUsername(loginDTO.email());
-        return issueTokens(user, authentication);
+        return issueTokens(user, authentication, System.currentTimeMillis());
     }
 
     @Override
@@ -73,26 +75,34 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
         // Re-load the user: deleted/disabled/locked users cannot refresh, and roles are up to date.
         UserEntity user = (UserEntity) userService.loadUserByUsername(claims.getSubject());
-        return issueTokens(user, new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+        return issueTokens(user, new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()),
+                jwtTokenService.sessionStart(claims));
     }
 
     @Override
     public void logout(String accessToken, String refreshToken) {
-        Claims access = jwtTokenService.parseAccessToken(accessToken);
-        tokenRevocationService.revokeToken(access);
-        if (refreshToken != null) {
-            Claims refresh = jwtTokenService.parseRefreshToken(refreshToken);
-            if (refresh.getSubject().equals(access.getSubject())) {
-                tokenRevocationService.revokeToken(refresh);
-            }
-        }
+        revokeIfValid(accessToken, jwtTokenService::parseAccessToken);
+        revokeIfValid(refreshToken, jwtTokenService::parseRefreshToken);
     }
 
-    private LoginResponseDTO issueTokens(UserEntity user, Authentication authentication) {
+    private void revokeIfValid(String token, Function<String, Claims> parser) {
+        if (StringUtils.isBlank(token)) {
+            return;
+        }
+        Claims claims;
+        try {
+            claims = parser.apply(token);
+        } catch (JwtException ex) {
+            return; // expired or invalid: nothing left to revoke
+        }
+        tokenRevocationService.revokeToken(claims);
+    }
+
+    private LoginResponseDTO issueTokens(UserEntity user, Authentication authentication, long sessionStart) {
         return UserMapper.entityToLoginResponse().map(user)
                 .setToken(jwtTokenService.doGenerateToken(authentication))
                 .setTokenDuration(jwtTokenService.getExpirationTime())
-                .setRefreshToken(jwtTokenService.doGenerateRefreshToken(authentication))
+                .setRefreshToken(jwtTokenService.doGenerateRefreshToken(authentication, sessionStart))
                 .setRefreshTokenDuration(jwtTokenService.getRefreshExpirationTime());
     }
 

@@ -113,6 +113,17 @@ public class JwtTokenServiceTest {
     }
 
     @Test
+    void refreshingCannotExtendASessionPastItsMaximum() {
+        long start = System.currentTimeMillis() - 570_000; // 30 s left of the 10-minute maximum
+        Claims refresh = service.parseRefreshToken(service.doGenerateRefreshToken(login("alice@example.com"), start));
+        assertThat(service.sessionStart(refresh)).isEqualTo(start);
+        assertThat(refresh.getExpiration().getTime()).isBetween(start + 599_000, start + 600_000);
+
+        String tooOld = service.doGenerateRefreshToken(login("alice@example.com"), start - 60_000);
+        assertThatThrownBy(() -> service.parseRefreshToken(tooOld)).isInstanceOf(JwtException.class);
+    }
+
+    @Test
     void parseRefreshTokenRejectsAccessToken() {
         String access = service.doGenerateToken(login("alice@example.com"));
         assertThatThrownBy(() -> service.parseRefreshToken(access)).isInstanceOf(JwtException.class);
@@ -130,6 +141,7 @@ public class JwtTokenServiceTest {
             c.setPrefix("Bearer");
             c.setExpiration(60_000);
             c.setRefreshExpiration(120_000);
+            c.setMaxSession(600_000);
             return c;
         } catch (Exception e) {
             throw new IllegalStateException(e);

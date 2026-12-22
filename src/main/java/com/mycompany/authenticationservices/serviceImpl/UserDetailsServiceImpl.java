@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 
+import com.mycompany.authenticationservices.dto.PagedResult;
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
@@ -12,20 +13,17 @@ import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
+import com.mycompany.authenticationservices.filter.SearchFilter;
 import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 import com.mycompany.authenticationservices.security.TokenRevocationService;
 import com.mycompany.authenticationservices.service.RoleService;
 import com.mycompany.authenticationservices.service.UserService;
-import com.mycompany.authenticationservices.utils.Utils;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +42,8 @@ import org.springframework.util.ObjectUtils;
 @Service
 @RequiredArgsConstructor
 public class UserDetailsServiceImpl implements UserService {
+    private static final Set<String> SORT_FIELDS = Set.of("name", "email", "createdAt", "updatedAt");
+
     private final UserRepository userRepository;
     private final RoleService roleService;
     private final TokenRevocationService tokenRevocationService;
@@ -65,16 +65,22 @@ public class UserDetailsServiceImpl implements UserService {
 
 
     @Override
-    public List<UserDTO> getByAccountId(String accountId) {
-        return userRepository.findByAccountId(accountId).stream().map(UserMapper.entityToDto()::map).toList();
+    public Object findAll(String accountId, SearchFilter filter) {
+        if (filter.pagedResult()) {
+            return PagedResult.of(userRepository.search(accountId, filter.searchPattern(), filter.toPageable(SORT_FIELDS, "createdAt")),
+                    UserMapper.entityToDto());
+        }
+        return ListResultBuilder.build(userRepository.search(accountId, filter.searchPattern(), filter.toSort(SORT_FIELDS, "createdAt")),
+                UserMapper.entityToDto());
     }
+
     /**
      * {@inheritDoc}
      */
     @Override
     @Transactional
-    public UserDTO createUser(SignupDTO signupDTO, UserEntity actor) {
-        String accountId = signupDTO.getAccountId();
+    public UserDTO createUser(SignupDTO signupDTO, AuthenticatedUser actor) {
+        String accountId = actor.getAccountId();
         signupDTO.setEmail(StringUtils.trimToEmpty(signupDTO.getEmail()).toLowerCase(Locale.ROOT));
         if (userRepository.findByEmail(signupDTO.getEmail()).isPresent()) {
             throw new DuplicateException("Email Already exist !!");
@@ -109,8 +115,8 @@ public class UserDetailsServiceImpl implements UserService {
      */
     @Override
     @Transactional
-    public void deleteById(String accountId, Long id, UserEntity actor) {
-        UserEntity user = findInAccount(accountId, id);
+    public void deleteById(Long id, AuthenticatedUser actor) {
+        UserEntity user = findInAccount(actor.getAccountId(), id);
         checkCanChange(user, actor);
         if (user.hasRole(RoleEnum.ROLE_SUPER_ADMIN)
                 && userRepository.countByAccountIdAndRoles_Code(user.getAccountId(), RoleEnum.ROLE_SUPER_ADMIN) <= 1) {
@@ -147,9 +153,9 @@ public class UserDetailsServiceImpl implements UserService {
      * @since 04 August, 2022
      */
     @Override
-    public UserDTO updateUser(UserDTO newUser, Long id, UserEntity actor) {
-        String accountId = newUser.getAccountId();
-		checkUpdatedUserIsExist(newUser);
+    public UserDTO updateUser(UserDTO newUser, Long id, AuthenticatedUser actor) {
+        String accountId = actor.getAccountId();
+		checkUpdatedUserIsExist(newUser, id);
         UserEntity user = findInAccount(accountId, id);
         checkCanChange(user, actor);
         user.setName(StringUtils.trimToNull(newUser.getName()));
@@ -167,9 +173,9 @@ public class UserDetailsServiceImpl implements UserService {
      * @since 04 August, 2022
      */
     @Override
-    public UserDTO patchUser(UserDTO newUser, Long id, UserEntity actor) {
-        String accountId = newUser.getAccountId();
-		checkUpdatedUserIsExist(newUser);
+    public UserDTO patchUser(UserDTO newUser, Long id, AuthenticatedUser actor) {
+        String accountId = actor.getAccountId();
+		checkUpdatedUserIsExist(newUser, id);
         UserEntity user = findInAccount(accountId, id);
         checkCanChange(user, actor);
         if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newUser.getName()))) {
@@ -181,45 +187,20 @@ public class UserDetailsServiceImpl implements UserService {
         return UserMapper.entityToDto().map(userRepository.save(user));
     }
 
-    /**
-     * Get All Users
-     *
-     * @param pageable - Pageable object
-     * @return Page of user Object
-     * @author pervez
-     * @version 1.0
-     * @since 04 August, 2022
-     */
-    @Override
-    public Page<UserDTO> getUsers(String accountId, Pageable pageable) {
-        final Boolean isPaginationActive = Utils.isPaginationActive(pageable);
-        List<UserEntity> users_ = new ArrayList<>();
-        long totalElements = 0;
-        if (isPaginationActive) {
-            final Page<UserEntity> users = userRepository.findByAccountId(accountId, pageable);
-            return new PageImpl<>(users.getContent().stream().map(UserMapper.entityToDto()::map).toList(), pageable, users.getTotalElements());
-        } else {
-            users_ = userRepository.findByAccountId(accountId);
-            final Pageable pageWithElements = PageRequest.of(0, users_.size());
-            totalElements = users_.size();
-            return new PageImpl<>(users_.stream().map(UserMapper.entityToDto()::map).toList(), pageWithElements, totalElements);
-        }
-    }
-
     private UserEntity findInAccount(String accountId, Long id) {
         return userRepository.findByIdAndAccountId(id, accountId)
                 .orElseThrow(() -> new DataNotFoundException("UserEntity not found for this id " + id));
     }
 
     // An Admin must not be able to change, or remove, the Super Admin who outranks them.
-    private static void checkCanChange(UserEntity user, UserEntity actor) {
+    private static void checkCanChange(UserEntity user, AuthenticatedUser actor) {
         if (user.hasRole(RoleEnum.ROLE_SUPER_ADMIN) && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
             throw new AccessDeniedException("Only a Super Admin can change a Super Admin user");
         }
     }
 
     /** Roles of the given account; only a Super Admin can hand out the Super Admin role. */
-    private Set<RoleEntity> resolveRoles(String accountId, List<Long> roleIds, UserEntity actor) {
+    private Set<RoleEntity> resolveRoles(String accountId, List<Long> roleIds, AuthenticatedUser actor) {
         Set<RoleEntity> roles = roleService.getForAssignment(accountId, Optional.ofNullable(roleIds).orElse(List.of()));
         if (roles.stream().anyMatch(role -> role.getCode() == RoleEnum.ROLE_SUPER_ADMIN) && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
             throw new AccessDeniedException("Only a Super Admin can assign the Super Admin role");
@@ -227,8 +208,8 @@ public class UserDetailsServiceImpl implements UserService {
         return roles;
     }
 
-    private void checkUpdatedUserIsExist(UserDTO userDTO) {
-        if (userRepository.findByEmailIgnoreCaseAndIdNot(userDTO.getEmail(), userDTO.getId()).isPresent()) {
+    private void checkUpdatedUserIsExist(UserDTO userDTO, Long id) {
+        if (userRepository.findByEmailIgnoreCaseAndIdNot(userDTO.getEmail(), id).isPresent()) {
             throw new DuplicateException("Email Already exist !!");
         }
     }

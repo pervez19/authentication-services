@@ -19,11 +19,10 @@ public class UserMapper {
                 .setRoleIds(entity.getRoles().stream().map(RoleEntity::getId).toList());
     }
 
-    /** Password and roles are not mapped: callers encode the password and resolve the roles. */
+    /** Account, password and roles are not mapped: callers set the account, encode the password and resolve the roles. */
     public EntityDtoMapper<UserDTO, UserEntity> dtoToEntity() {
         return dto -> new UserEntity()
                 .setId(dto.getId())
-                .setAccountId(dto.getAccountId())
                 .setName(dto.getName())
                 .setEmail(dto.getEmail());
     }

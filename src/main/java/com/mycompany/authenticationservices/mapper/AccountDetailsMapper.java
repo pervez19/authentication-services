@@ -20,7 +20,6 @@ public class AccountDetailsMapper {
 
     public EntityDtoMapper<AccountDetailsDTO, AccountDetailsEntity> dtoToEntity() {
         return dto -> new AccountDetailsEntity()
-                .setAccountId(dto.getAccountId())
                 .setName(dto.getName())
                 .setMotto(dto.getMotto())
                 .setAddress(dto.getAddress())

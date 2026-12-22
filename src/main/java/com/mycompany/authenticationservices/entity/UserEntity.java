@@ -2,6 +2,7 @@ package com.mycompany.authenticationservices.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
@@ -12,7 +13,6 @@ import lombok.experimental.Accessors;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
 import java.io.Serializable;
 import java.util.Collection;
@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @Table(uniqueConstraints = {
         @UniqueConstraint(columnNames = "email")
 })
-public class UserEntity extends SoftDeleteModel<Long> implements Serializable, UserDetails {
+public class UserEntity extends SoftDeleteModel<Long> implements Serializable, AuthenticatedUser {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
@@ -76,6 +76,7 @@ public class UserEntity extends SoftDeleteModel<Long> implements Serializable, U
     private Set<RoleEntity> roles = new HashSet<>();
 
 
+    @Override
     public boolean hasRole(com.mycompany.authenticationservices.enums.RoleEnum code) {
         return roles.stream().anyMatch(role -> role.getCode() == code);
     }

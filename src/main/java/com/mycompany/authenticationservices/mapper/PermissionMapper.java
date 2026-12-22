@@ -20,7 +20,6 @@ public class PermissionMapper {
     public EntityDtoMapper<PermissionDTO, PermissionEntity> dtoToEntity() {
         return dto -> new PermissionEntity()
                 .setId(dto.getId())
-                .setAccountId(dto.getAccountId())
                 .setName(dto.getName())
                 .setValue(dto.getValue())
                 .setDescription(dto.getDescription())

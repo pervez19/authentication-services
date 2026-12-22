@@ -1,11 +1,13 @@
 package com.mycompany.authenticationservices.serviceImpl;
 
 
+import com.mycompany.authenticationservices.dto.PagedResult;
 import com.mycompany.authenticationservices.dto.PermissionDTO;
 import com.mycompany.authenticationservices.entity.PermissionEntity;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
+import com.mycompany.authenticationservices.filter.SearchFilter;
 import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.PermissionRepository;
 import com.mycompany.authenticationservices.repository.RoleRepository;
@@ -19,11 +21,12 @@ import org.springframework.util.ObjectUtils;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class PermissionServiceImpl implements PermissionService {
+
+    private static final Set<String> SORT_FIELDS = Set.of("name", "value", "createdAt", "updatedAt");
 
     private final PermissionRepository permissionRepository;
 
@@ -37,8 +40,7 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     @Transactional
-    public PermissionDTO save(PermissionDTO permissionDTO) {
-        String accountId = permissionDTO.getAccountId();
+    public PermissionDTO save(String accountId, PermissionDTO permissionDTO) {
         if (permissionRepository.existsByAccountIdAndNameIgnoreCase(accountId, permissionDTO.getName())) {
             throw new DuplicateException("Permission Already exist !!");
         }
@@ -58,8 +60,13 @@ public class PermissionServiceImpl implements PermissionService {
     }
 
     @Override
-    public List<PermissionDTO> getPermissions(String accountId) {
-        return permissionRepository.findAllByAccountId(accountId).stream().map(PermissionMapper.entityToDto()::map).collect(Collectors.toList());
+    public Object findAll(String accountId, SearchFilter filter) {
+        if (filter.pagedResult()) {
+            return PagedResult.of(permissionRepository.search(accountId, filter.searchPattern(), filter.toPageable(SORT_FIELDS, "createdAt")),
+                    PermissionMapper.entityToDto());
+        }
+        return ListResultBuilder.build(permissionRepository.search(accountId, filter.searchPattern(), filter.toSort(SORT_FIELDS, "createdAt")),
+                PermissionMapper.entityToDto());
     }
 
     private void checkUpdatedPermissionIsExist(String accountId, PermissionDTO permissionDTO) {
@@ -70,8 +77,7 @@ public class PermissionServiceImpl implements PermissionService {
     }
 
     @Override
-    public PermissionDTO update(PermissionDTO newpermissionDTO) {
-        String accountId = newpermissionDTO.getAccountId();
+    public PermissionDTO update(String accountId, PermissionDTO newpermissionDTO) {
         checkUpdatedPermissionIsExist(accountId, newpermissionDTO);
         return PermissionMapper.entityToDto().map(permissionRepository.findByIdAndAccountId(newpermissionDTO.getId(), accountId).map(permission -> {
             if (!ObjectUtils.isEmpty(StringUtils.trimToNull(newpermissionDTO.getName()))) {

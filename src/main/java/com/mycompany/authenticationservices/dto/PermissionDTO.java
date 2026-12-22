@@ -1,5 +1,6 @@
 package com.mycompany.authenticationservices.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,5 +16,6 @@ public class PermissionDTO {
     private String value;
     private String description;
     private String url;
-    private String accountId; // set by the controller from the URL, never trusted from the body
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY) // in responses only; requests use the AuthenticatedUser's
+    private String accountId;
 }

@@ -1,6 +1,7 @@
 package com.mycompany.authenticationservices.dto;
 
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mycompany.authenticationservices.enums.RoleEnum;
 import jakarta.validation.constraints.*;
 import lombok.*;
@@ -14,11 +15,13 @@ import java.util.List;
 @Accessors(chain = true)
 @RequiredArgsConstructor
 public class UserDTO {
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY) // in responses only; updates take the id from the URL
     private Long id;
     @NotBlank(message = "name is mandatory")
     @Size(min = 2, max = 100)
     private String name;
 
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY) // in responses only; requests use the AuthenticatedUser's
     private String accountId;
     @Email
     @NotNull

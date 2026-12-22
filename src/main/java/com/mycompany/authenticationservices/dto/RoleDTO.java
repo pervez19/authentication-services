@@ -1,6 +1,7 @@
 package com.mycompany.authenticationservices.dto;
 
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mycompany.authenticationservices.enums.RoleEnum;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -26,5 +27,6 @@ public class RoleDTO {
     private String description;
     private String welcomePageURL;
     private Boolean isDefault; // read-only: ignored on create/update
-    private String accountId; // set by the controller from the URL, never trusted from the body
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY) // in responses only; requests use the AuthenticatedUser's
+    private String accountId;
 }

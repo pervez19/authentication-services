@@ -3,6 +3,7 @@ package com.mycompany.authenticationservices.repository;
 import com.mycompany.authenticationservices.enums.RoleEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,9 +25,20 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
 	Optional<UserEntity> findByEmailIgnoreCaseAndIdNot(String email, Long id);
 
-	List<UserEntity> findByAccountId(String accountId);
+	String SEARCH = """
+			select u from users u
+			where u.accountId = :accountId
+			and (lower(coalesce(u.name, '')) like :search escape '!'
+				or lower(coalesce(u.email, '')) like :search escape '!')
+			""";
 
-	Page<UserEntity> findByAccountId(String accountId, Pageable pageable);
+	/** One page of the users of an account; {@code search} comes from SearchFilter.searchPattern(). */
+	@Query(SEARCH)
+	Page<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, Pageable pageable);
+
+	/** The same list without paging. */
+	@Query(SEARCH)
+	List<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, Sort sort);
 
 	Optional<UserEntity> findByIdAndAccountId(Long id, String accountId);
 

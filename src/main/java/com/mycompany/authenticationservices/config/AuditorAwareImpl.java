@@ -2,7 +2,7 @@ package com.mycompany.authenticationservices.config;
 
 import java.util.Optional;
 
-import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -15,7 +15,7 @@ public class AuditorAwareImpl implements AuditorAware<Long> {
 		if (authentication == null || !authentication.isAuthenticated()
 				|| authentication instanceof AnonymousAuthenticationToken)
 			return Optional.empty();
-		final UserEntity userEntity = (UserEntity) authentication.getPrincipal();
-		return Optional.ofNullable(userEntity.getId());
+		final AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
+		return Optional.ofNullable(user.getId());
 	}
 }

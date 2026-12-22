@@ -4,19 +4,20 @@ package com.mycompany.authenticationservices.service;
 
 import com.mycompany.authenticationservices.dto.PermissionDTO;
 import com.mycompany.authenticationservices.entity.PermissionEntity;
+import com.mycompany.authenticationservices.filter.SearchFilter;
 
-import java.util.List;
 import java.util.Set;
 
 /** Permissions of one account. */
 public interface PermissionService {
     PermissionEntity getPermissionById(String accountId, Long id);
 
-    PermissionDTO save(PermissionDTO permissionDTO);
+    PermissionDTO save(String accountId, PermissionDTO permissionDTO);
 
-    List<PermissionDTO> getPermissions(String accountId);
+    /** A PagedResult, or the whole List when isPagedResult=false. */
+    Object findAll(String accountId, SearchFilter filter);
 
-    PermissionDTO update(PermissionDTO permissionDTO);
+    PermissionDTO update(String accountId, PermissionDTO permissionDTO);
 
     void delete(String accountId, Long id);
 

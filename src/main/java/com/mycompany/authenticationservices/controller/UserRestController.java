@@ -3,14 +3,14 @@ package com.mycompany.authenticationservices.controller;
 import com.mycompany.authenticationservices.dto.Response;
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
+import com.mycompany.authenticationservices.filter.SearchFilter;
 import com.mycompany.authenticationservices.helper.AuthorizationConstants;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 import com.mycompany.authenticationservices.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -30,50 +30,44 @@ public class UserRestController {
         return "Hello, World";
     }
 
-    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.CREATE_USER + ") and #signupDTO.accountId == principal.accountId")
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.CREATE_USER + ")")
     @PostMapping
-    public ResponseEntity<?> createUser(@Valid @RequestBody SignupDTO signupDTO, @AuthenticationPrincipal UserEntity me) {
+    public ResponseEntity<?> createUser(@Valid @RequestBody SignupDTO signupDTO, @AuthenticationPrincipal AuthenticatedUser user) {
         log.info("Create user attempt for: " + signupDTO.getEmail());
-        UserDTO userDTO = userService.createUser(signupDTO, me);
+        UserDTO userDTO = userService.createUser(signupDTO, user);
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
                         .buildAndExpand(userDTO.getId()).toUri())
                 .body(new Response("success", "User Saved Successfully", userDTO));
     }
 
-    @PreAuthorize("(hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ") or #id == principal.id) and #userDTO.accountId == principal.accountId")
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ") or #id == principal.id")
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateUser(@RequestBody UserDTO userDTO, @PathVariable Long id, @AuthenticationPrincipal UserEntity me) {
-        return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.updateUser(userDTO, id, me)));
+    public ResponseEntity<?> updateUser(@RequestBody UserDTO userDTO, @PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.updateUser(userDTO, id, user)));
     }
 
-    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ") and #userDTO.accountId == principal.accountId")
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ")")
     @PatchMapping("/{id}")
-    public ResponseEntity<?> patchUser(@RequestBody UserDTO userDTO, @PathVariable Long id, @AuthenticationPrincipal UserEntity me) {
-        return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.patchUser(userDTO, id, me)));
+    public ResponseEntity<?> patchUser(@RequestBody UserDTO userDTO, @PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.patchUser(userDTO, id, user)));
     }
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.DELETE_USER + ")")
-    @DeleteMapping("/account/{accountId}/{id}")
-    public ResponseEntity<?> deleteUser(@PathVariable String accountId, @PathVariable Long id, @AuthenticationPrincipal UserEntity me) {
-        userService.deleteById(accountId, id, me);
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteUser(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        userService.deleteById(id, user);
         return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USER + ") or #id == principal.id")
-    @GetMapping("/account/{accountId}/{id}")
-    public ResponseEntity<?> getUser(@PathVariable String accountId, @PathVariable("id") Long id) {
-        return ResponseEntity.ok(new Response("success", "User Found", userService.getById(accountId, id)));
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getUser(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable("id") Long id) {
+        return ResponseEntity.ok(new Response("success", "User Found", userService.getById(user.getAccountId(), id)));
     }
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")
-    @GetMapping("/account/{accountId}")
-    public ResponseEntity<?> getUsersByAccountId(@PathVariable("accountId") String accountId) {
-        return ResponseEntity.ok(new Response("success", "User Found", userService.getByAccountId(accountId)));
-    }
-
-    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")
-    @GetMapping("/account/{accountId}/page")
-    public ResponseEntity<?> getUsers(@PathVariable String accountId, Pageable pageable) {
-        return ResponseEntity.ok(new Response("success", "User Found", userService.getUsers(accountId, pageable)));
+    @GetMapping
+    public ResponseEntity<?> getUsers(@AuthenticationPrincipal AuthenticatedUser user, SearchFilter filter) {
+        return ResponseEntity.ok(new Response("success", "User Found", userService.findAll(user.getAccountId(), filter)));
     }
 }

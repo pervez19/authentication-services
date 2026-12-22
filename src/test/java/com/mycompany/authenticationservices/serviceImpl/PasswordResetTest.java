@@ -32,11 +32,12 @@ class PasswordResetTest {
     private final PasswordResetServiceImpl service =
             new PasswordResetServiceImpl(users, redis, encoder, revocation, gmail, "http://app/reset?token=");
 
-    private final UserEntity alice = new UserEntity().setEmail("alice@example.com").setPassword("old-hash");
+    private final UserEntity alice = new UserEntity().setId(1L).setAccountId("ACC-1").setEmail("alice@example.com").setPassword("old-hash");
 
     @BeforeEach
     void setUp() {
         when(redis.opsForValue()).thenReturn(values);
+        when(users.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(alice));
     }
 
     @Test

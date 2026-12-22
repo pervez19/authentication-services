@@ -1,7 +1,12 @@
 package com.mycompany.authenticationservices.repository;
 
 import com.mycompany.authenticationservices.entity.RoleEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -11,7 +16,20 @@ import java.util.Optional;
 public interface RoleRepository extends JpaRepository<RoleEntity,Long> {
     Optional<RoleEntity> findByIdAndAccountId(Long id, String accountId);
 
-    List<RoleEntity> findAllByAccountId(String accountId);
+    String SEARCH = """
+            select r from role r
+            where r.accountId = :accountId
+            and (lower(coalesce(r.name, '')) like :search escape '!'
+                or lower(coalesce(r.description, '')) like :search escape '!')
+            """;
+
+    /** One page of the roles of an account; {@code search} comes from SearchFilter.searchPattern(). */
+    @Query(SEARCH)
+    Page<RoleEntity> search(@Param("accountId") String accountId, @Param("search") String search, Pageable pageable);
+
+    /** The same list without paging. */
+    @Query(SEARCH)
+    List<RoleEntity> search(@Param("accountId") String accountId, @Param("search") String search, Sort sort);
 
     List<RoleEntity> findAllByIdInAndAccountId(Collection<Long> ids, String accountId);
 

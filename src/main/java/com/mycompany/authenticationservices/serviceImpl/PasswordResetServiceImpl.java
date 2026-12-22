@@ -2,7 +2,9 @@ package com.mycompany.authenticationservices.serviceImpl;
 
 import com.mycompany.authenticationservices.entity.UserEntity;
 import com.mycompany.authenticationservices.exception.BadRequestException;
+import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.repository.UserRepository;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 import com.mycompany.authenticationservices.security.TokenRevocationService;
 import com.mycompany.authenticationservices.service.PasswordResetService;
 import lombok.extern.slf4j.Slf4j;
@@ -93,7 +95,9 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     }
 
     @Override
-    public void resetPassword(UserEntity user, String currentPassword, String newPassword) {
+    public void resetPassword(AuthenticatedUser principal, String currentPassword, String newPassword) {
+        UserEntity user = userRepository.findByIdAndAccountId(principal.getId(), principal.getAccountId())
+                .orElseThrow(() -> new DataNotFoundException("User not found"));
         // A stolen access token alone must not be enough to take over the account.
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new BadRequestException("Current password is wrong");

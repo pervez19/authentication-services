@@ -7,7 +7,8 @@ import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionRequestDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionResponseDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
-import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 
 import java.util.Collection;
 import java.util.List;
@@ -21,17 +22,18 @@ public interface RoleService {
     /** Creates the Super Admin and Admin roles of a new account, both with all its permissions; returns Super Admin. */
     RoleEntity createDefaultRoles(String accountId);
 
-    RoleDTO save(RoleDTO roleDTO);
+    RoleDTO save(String accountId, RoleDTO roleDTO);
 
-    RoleDTO update(RoleDTO newroleDTO, UserEntity actor);
+    RoleDTO update(RoleDTO newroleDTO, AuthenticatedUser actor);
 
     void delete(String accountId, Long roleId);
 
     RoleDTO findById(String accountId, Long id);
 
-    List<RoleDTO> findAll(String accountId);
+    /** A PagedResult, or the whole List when isPagedResult=false. */
+    Object findAll(String accountId, SearchFilter filter);
 
-    RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, UserEntity actor);
+    RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, AuthenticatedUser actor);
 
     List<PermissionDTO> getPermissionByRoleIds(String accountId, Set<Long> roleIds);
 }

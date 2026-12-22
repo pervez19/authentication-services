@@ -47,6 +47,7 @@ public class SecurityConfiguration {
 		"/api/v1/auth/signin",
 		"/api/v1/auth/signup",
 		"/api/v1/auth/refresh-token",
+		"/api/v1/auth/logout", // must also work when the access token has already expired
 		"/api/v1/auth/forgot-password",
 		"/api/v1/auth/forgot-password/confirm",
 		"/v3/api-docs/**",

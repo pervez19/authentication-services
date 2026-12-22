@@ -12,5 +12,4 @@ import java.util.List;
 public class RolePermissionRequestDTO {
     private Long roleId;
     private List<Long> permissionIds;
-    private String accountId; // set by the controller from the URL, never trusted from the body
 }

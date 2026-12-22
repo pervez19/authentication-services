@@ -8,5 +8,5 @@ public interface AccountDetailsService {
 
     AccountDetailsDTO getByAccountId(String accountId);
 
-    AccountDetailsDTO update(AccountDetailsDTO accountDetailsDTO);
+    AccountDetailsDTO update(String accountId, AccountDetailsDTO accountDetailsDTO);
 }

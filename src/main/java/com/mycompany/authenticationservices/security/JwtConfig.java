@@ -27,6 +27,10 @@ public class JwtConfig {
 	@Value("${applications.jwtConfig.refreshExpirationDateInMs}")
 	private int refreshExpiration;
 
+	/** Longest time a login can be kept alive by refreshing; then the user must sign in again. */
+	@Value("${applications.jwtConfig.maxSessionInMs:43200000}")
+	private int maxSession;
+
 	private final PrivateKey privateKey;
 	private final PublicKey publicKey;
 

@@ -65,7 +65,6 @@ class EmailIdentityTest {
         SignupDTO signup = new SignupDTO();
         signup.setEmail("  Alice@Example.COM ");
         signup.setName("Alice Smith");
-        signup.setAccountId("ACC-1");
         signup.setPassword("secret123");
         signup.setRoles(List.of());
 
@@ -97,15 +96,16 @@ class EmailIdentityTest {
         when(repository.findByEmailIgnoreCaseAndIdNot(any(), any())).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        UserDTO patch = new UserDTO().setId(1L).setEmail("alice@example.com").setName("  Alice Johnson ").setAccountId("ACC-1");
+        UserDTO patch = new UserDTO().setEmail("alice@example.com").setName("  Alice Johnson ");
         assertThat(service.patchUser(patch, 1L, admin).getName()).isEqualTo("Alice Johnson");
+        verify(repository).findByEmailIgnoreCaseAndIdNot("alice@example.com", 1L); // own email is not a duplicate
     }
 
     @Test
     void deletingUserRevokesTokensByEmail() {
         UserEntity alice = activeUser("alice@example.com");
         when(repository.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(alice));
-        service.deleteById("ACC-1", 1L, admin);
+        service.deleteById(1L, admin);
         verify(profiles).deleteByUser(alice); // profile removed with the user
         verify(revocation).revokeAllTokensOf("alice@example.com");
     }

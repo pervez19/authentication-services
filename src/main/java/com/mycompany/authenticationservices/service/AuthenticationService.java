@@ -15,7 +15,8 @@ public interface AuthenticationService {
     LoginResponseDTO refreshToken(String refreshToken);
 
     /**
-     * Revokes the access token (raw JWT, without "Bearer ") and, if given, the refresh token of the same user.
+     * Revokes the given tokens (raw JWT, without "Bearer "). Either may be null; expired or invalid ones are
+     * ignored, because they are already useless.
      */
     void logout(String accessToken, String refreshToken);
 }

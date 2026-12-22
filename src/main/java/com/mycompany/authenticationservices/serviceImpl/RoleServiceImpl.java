@@ -1,6 +1,7 @@
 package com.mycompany.authenticationservices.serviceImpl;
 
 
+import com.mycompany.authenticationservices.dto.PagedResult;
 import com.mycompany.authenticationservices.dto.PermissionDTO;
 import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionRequestDTO;
@@ -11,10 +12,11 @@ import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
+import com.mycompany.authenticationservices.filter.SearchFilter;
 import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.RoleRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
-import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.security.AuthenticatedUser;
 import com.mycompany.authenticationservices.service.PermissionService;
 import com.mycompany.authenticationservices.service.RoleService;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class RoleServiceImpl implements RoleService {
+
+    private static final Set<String> SORT_FIELDS = Set.of("name", "code", "createdAt", "updatedAt");
 
     private final RoleRepository roleRepository;
 
@@ -66,8 +70,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public RoleDTO save(RoleDTO roleDTO) {
-        String accountId = roleDTO.getAccountId();
+    public RoleDTO save(String accountId, RoleDTO roleDTO) {
         if (roleDTO.getCode() == null || !CREATABLE_TYPES.contains(roleDTO.getCode())) { // Set.of rejects null lookups
             throw new BadRequestException("Role type (code) must be ROLE_ADMIN or ROLE_MODERATOR");
         }
@@ -89,8 +92,8 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public RoleDTO update(RoleDTO newroleDTO, UserEntity actor) {
-        String accountId = newroleDTO.getAccountId();
+    public RoleDTO update(RoleDTO newroleDTO, AuthenticatedUser actor) {
+        String accountId = actor.getAccountId();
         checkUpdatedRoleIsExist(accountId, newroleDTO);
         RoleEntity role = findInAccount(accountId, newroleDTO.getId());
         checkCanChange(role, actor);
@@ -124,8 +127,13 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public List<RoleDTO> findAll(String accountId) {
-        return roleRepository.findAllByAccountId(accountId).stream().map(RoleMapper.entityToDto()::map).collect(Collectors.toList());
+    public Object findAll(String accountId, SearchFilter filter) {
+        if (filter.pagedResult()) {
+            return PagedResult.of(roleRepository.search(accountId, filter.searchPattern(), filter.toPageable(SORT_FIELDS, "createdAt")),
+                    RoleMapper.entityToDto());
+        }
+        return ListResultBuilder.build(roleRepository.search(accountId, filter.searchPattern(), filter.toSort(SORT_FIELDS, "createdAt")),
+                RoleMapper.entityToDto());
     }
 
     private void checkUpdatedRoleIsExist(String accountId, RoleDTO roleDTO) {
@@ -136,8 +144,8 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, UserEntity actor) {
-        String accountId = rolePermissionRequestDTO.getAccountId();
+    public RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, AuthenticatedUser actor) {
+        String accountId = actor.getAccountId();
         RoleEntity role = findInAccount(accountId, rolePermissionRequestDTO.getRoleId());
         checkCanChange(role, actor);
         // getPermissionById only finds permissions of this account
@@ -159,7 +167,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     // An Admin must not be able to change the role that outranks them.
-    private static void checkCanChange(RoleEntity role, UserEntity actor) {
+    private static void checkCanChange(RoleEntity role, AuthenticatedUser actor) {
         if (role.getCode() == RoleEnum.ROLE_SUPER_ADMIN && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
             throw new AccessDeniedException("Only a Super Admin can change the Super Admin role");
         }

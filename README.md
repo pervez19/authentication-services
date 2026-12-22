@@ -50,14 +50,13 @@ A request travels through these layers, top to bottom. Each layer has one job.
   +-------------------------------------------------------------------------------+
   |  security/                                                                    |
   |    JwtAuthenticationFilter   WHO are you?     verify token, load user from DB |
-  |    AccountIdInterceptor      YOUR account?    {accountId} in URL = yours      |
+  |    AuthenticatedUser         YOUR account     always taken from this user     |
   +-------------------------------------------------------------------------------+
                                    |
                                    v
   +-------------------------------------------------------------------------------+
   |  controller/   *RestController                                                |
-  |    @PreAuthorize             ALLOWED?         has the permission, and the     |
-  |                                               accountId in the body is yours  |
+  |    @PreAuthorize             ALLOWED?         has the permission              |
   +-------------------------------------------------------------------------------+
                                    |
                                    v
@@ -76,7 +75,7 @@ A request travels through these layers, top to bottom. Each layer has one job.
              PostgreSQL                                    Redis
 
   Supporting folders:
-    entity/     database tables (UserEntity is also the signed-in user)
+    entity/     database tables (UserEntity is also the AuthenticatedUser)
     dto/        request and response objects
     mapper/     entity <-> dto  (one mapper per entity)
     exception/  turns errors into JSON responses
@@ -116,15 +115,15 @@ A request travels through these layers, top to bottom. Each layer has one job.
 ### 3.2 What a token contains
 
 ```
-  ACCESS TOKEN  (valid 1 hour)              REFRESH TOKEN  (valid 2 hours)
+  ACCESS TOKEN  (valid 15 minutes)          REFRESH TOKEN  (valid 2 hours)
   +-----------------------------------+     +-----------------------------------+
   | id          unique id (jti)       |     | id          unique id (jti)       |
   | email       alice@acme.com        |     | email       alice@acme.com        |
   | account_id  ACC-1                 |     | type        refresh               |
-  | user_id     42  (never changes)   |     |                                   |
+  | user_id     42  (never changes)   |     | session_start  time of sign-in    |
   | authorities ROLE_ADMIN,           |     |                                   |
   |             read-users, ...       |     | used ONLY to get a new access     |
-  | expires     in 1 hour             |     | token; rejected everywhere else   |
+  | expires     in 15 minutes         |     | token; rejected everywhere else   |
   +-----------------------------------+     +-----------------------------------+
 ```
 
@@ -141,7 +140,7 @@ not open the system.
   |    100/min on everything else        |       | 6. Load the user from the database  401        |
   | 2. API key (gatewayKey header)  401  | ----> |    deleted / disabled users are out            |
   | 3. Token: signed by us,         401  |       | 7. Permission (@PreAuthorize)       403        |
-  |    not expired, not refresh          |       | 8. Account id is the user's own     403        |
+  |    not expired, not refresh          |       | 8. Account = the user's own, always            |
   | 4. Token not blocked (Redis)    401  |       | 9. Business rules                   403 / 404  |
   +--------------------------------------+       +------------------------------------------------+
 ```
@@ -215,11 +214,11 @@ not open the system.
 
     |                         |<------------------------|                         |
 
-    | access + refresh        |                         |                         |
+    | access (body) + refresh |                         |                         |
 
     |<------------------------|                         |                         |
 
-    | keep both tokens        |                         |                         |
+    | (HttpOnly cookie)       |                         |                         |
 
     |                         |                         |                         |
 ```
@@ -306,7 +305,7 @@ Example: an Admin of account `ACC-1` renames a role. Every protected API call go
 
     |                         |                         | 7. has permission?      |
 
-    |                         |                         | 8. accountId = mine?    |
+    |                         |                         | 8. use my account id    |
 
     |                         |                         | 9. business rules       |
 
@@ -337,7 +336,6 @@ If any step fails, the request stops right there:
 | 4 / 5 | token was blocked (logout, password change, user deleted) | `401` |
 | 6 | user deleted or disabled since login | `401` |
 | 7 | user lacks the permission | `403` |
-| 8 | `accountId` (URL or body) is not the user's account | `403` |
 | 9 | data belongs to another account / rule broken | `404` / `403` |
 
 ---
@@ -348,20 +346,26 @@ A token cannot be deleted once issued, so blocked tokens are kept in a **blocked
 would have expired anyway. Both walls read that list.
 
 ```
-  LOGIN  ----------------------->  access token (1 h) + refresh token (2 h)
+  LOGIN  ----------------------->  access token (15 min, in the body) + refresh token (2 h, HttpOnly cookie)
 
-     ... 1 hour later the access token expires ...
+     ... 15 minutes later the access token expires ...
 
-  REFRESH  (send refresh token) ->  NEW access token + NEW refresh token
+  REFRESH  (cookie, no body) --->  NEW access token + NEW refresh token
                                     the old refresh token is marked "used"
 
            someone sends a "used" refresh token again?
              -> it was stolen  -> ALL sessions of that user are blocked
 
-  LOGOUT  ---------------------->  both tokens go on the blocked list
+  12 HOURS AFTER SIGN-IN  ------>  refreshing stops: the user must sign in again (maxSessionInMs)
+
+  LOGOUT  ---------------------->  both tokens go on the blocked list and the cookie is deleted
+                                   (works with an expired access token too)
 
   PASSWORD CHANGED / USER DELETED -> every token of that user is blocked
 ```
+
+The refresh token is never in a response body: page scripts can't read it. `applications.refreshCookie.sameSite`
+is `Strict` by default; use `None` only when the frontend and the API are on different sites (e.g. a tunnel).
 
 ### Password
 
@@ -382,7 +386,22 @@ each environment (local, UAT, production).
 
 ---
 
-## 7. Run locally
+## 7. Lists: search, paging, sorting
+
+`GET /api/v1/users`, `/roles` and `/permissions` take the same parameters as the partner service lists:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `search` | - | text contained in name / email (users), name / description (roles), name / value / description (permissions) |
+| `isPagedResult` | `true` | `false` returns the whole list as a plain array |
+| `pageNo`, `pageSize` | `0`, `10` | first page is 0; at most 100 per page |
+| `sortBy`, `sortDirection` | `createdAt`, `DESC` | other fields: `name`, `updatedAt`, plus `email` (users), `code` (roles), `value` (permissions) |
+
+A page is `{ content, currentPage, pageSize, totalPage, totalRecord }`.
+
+---
+
+## 8. Run locally
 
 Start in this order: PostgreSQL (`db-acl`, apply [db/](db/) scripts) -> Redis -> `config-server` ->
 `discovery` -> `authentication-services` -> `gateway-services`. Build and test with JDK 17: `./mvnw test`.

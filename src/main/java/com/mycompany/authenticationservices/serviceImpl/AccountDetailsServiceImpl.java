@@ -19,8 +19,7 @@ public class AccountDetailsServiceImpl implements AccountDetailsService {
 
     @Override
     public AccountDetailsDTO save(AccountDetailsDTO accountDetailsDTO) {
-        AccountDetailsEntity accountDetails = AccountDetailsMapper.dtoToEntity().map(accountDetailsDTO)
-                .setAccountId(null); // always a new account with a generated id
+        AccountDetailsEntity accountDetails = AccountDetailsMapper.dtoToEntity().map(accountDetailsDTO); // no account id: it is generated
         return AccountDetailsMapper.entityToDto().map(accountDetailsRepository.save(accountDetails));
     }
 
@@ -31,8 +30,7 @@ public class AccountDetailsServiceImpl implements AccountDetailsService {
     }
 
     @Override
-    public AccountDetailsDTO update(AccountDetailsDTO accountDetailsDTO) {
-        String accountId = accountDetailsDTO.getAccountId();
+    public AccountDetailsDTO update(String accountId, AccountDetailsDTO accountDetailsDTO) {
         return AccountDetailsMapper.entityToDto().map(accountDetailsRepository.findByAccountId(accountId).map(accountDetails -> {
             if (!ObjectUtils.isEmpty(StringUtils.trimToNull(accountDetailsDTO.getName())))
                 accountDetails.setName(accountDetailsDTO.getName().trim());

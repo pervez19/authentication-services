@@ -28,7 +28,7 @@ public class UserDTO {
     @NotBlank(message = "email is mandatory")
     private String email;
     private List<RoleEnum> roles; // read-only: the types of the user's roles
-    private List<Long> roleIds; // roles of the account to assign (create/patch); returned as the user's roles
+    private List<Long> roleIds; // roles of the account to assign (create), or to add (patch); returned as the user's roles
 }
 
 

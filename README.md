@@ -93,6 +93,7 @@ A request travels through these layers, top to bottom. Each layer has one job.
 
   ACC-1 can never see or change anything of ACC-2.
   The person who signs up creates a new account and becomes its Super Admin.
+  An account has only one Super Admin: nobody can give that role to another user.
 ```
 
 ---
@@ -153,7 +154,7 @@ not open the system.
 | Load user from DB | A user deleted or disabled 1 minute ago still holding a valid token |
 | Permission | A user doing what their role does not allow |
 | Account id | A user of ACC-1 reading or changing ACC-2 data |
-| Business rules | An Admin changing the Super Admin; deleting the last Super Admin |
+| Business rules | An Admin changing the Super Admin; deleting the last Super Admin; assigning the Super Admin role; changing your own roles or deleting yourself; giving permissions (directly or through a role) that you do not have |
 
 ---
 

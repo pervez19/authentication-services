@@ -68,6 +68,19 @@ public class RoleRestController {
         return ResponseEntity.ok(new Response("success", "Role Permission Info saved successfully", roleService.updateRolePermission(rolePermissionRequest, user)));
     }
 
+    /** Body: the ids of all permissions the role must have, e.g. [1, 2]; [] removes them all. */
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.ASSIGN_ROLE_PERMISSIONS + ")")
+    @PutMapping("/{id}/permissions")
+    public ResponseEntity<?> setRolePermissions(@PathVariable Long id, @RequestBody Set<Long> permissionIds, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "Role Permission Info saved successfully", roleService.setPermissions(id, permissionIds, user)));
+    }
+
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_ROLES + ")")
+    @GetMapping("/{id}/permissions")
+    public ResponseEntity<?> getRolePermissions(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "Permission Loaded Successfully !", roleService.getPermissions(user.getAccountId(), id)));
+    }
+
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_ROLES + ")")
     @GetMapping("/permissions")
     public ResponseEntity<?> getPermissionByRoleIds(@AuthenticationPrincipal AuthenticatedUser user, @RequestBody Set<Long> roleIds) {

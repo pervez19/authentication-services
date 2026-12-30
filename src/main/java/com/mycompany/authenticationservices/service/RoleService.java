@@ -35,5 +35,10 @@ public interface RoleService {
 
     RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, AuthenticatedUser actor);
 
+    /** Makes these the role's only permissions: missing ones are added, all others removed. Not for the default roles. */
+    RolePermissionResponseDTO setPermissions(Long roleId, Set<Long> permissionIds, AuthenticatedUser actor);
+
+    List<PermissionDTO> getPermissions(String accountId, Long roleId);
+
     List<PermissionDTO> getPermissionByRoleIds(String accountId, Set<Long> roleIds);
 }

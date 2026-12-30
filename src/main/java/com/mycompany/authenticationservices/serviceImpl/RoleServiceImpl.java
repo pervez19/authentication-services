@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 
 import java.util.Collection;
@@ -148,10 +149,38 @@ public class RoleServiceImpl implements RoleService {
         String accountId = actor.getAccountId();
         RoleEntity role = findInAccount(accountId, rolePermissionRequestDTO.getRoleId());
         checkCanChange(role, actor);
-        // getPermissionById only finds permissions of this account
-        role.getPermissions().addAll(rolePermissionRequestDTO.getPermissionIds().stream().distinct()
-                .map(id -> permissionService.getPermissionById(accountId, id)).collect(Collectors.toSet()));
+        role.getPermissions().addAll(findGrantable(role, rolePermissionRequestDTO.getPermissionIds(), actor));
         return RoleMapper.entityToRolePermissionResponse().map(roleRepository.save(role));
+    }
+
+    @Override
+    @Transactional
+    public RolePermissionResponseDTO setPermissions(Long roleId, Set<Long> permissionIds, AuthenticatedUser actor) {
+        RoleEntity role = findInAccount(actor.getAccountId(), roleId);
+        checkCanChange(role, actor);
+        if (Boolean.TRUE.equals(role.getIsDefault())) {
+            throw new BadRequestException("The permissions of the Super Admin and Admin roles of an account cannot be changed");
+        }
+        Set<PermissionEntity> wanted = findGrantable(role, permissionIds, actor);
+        role.getPermissions().retainAll(wanted);
+        role.getPermissions().addAll(wanted);
+        return RoleMapper.entityToRolePermissionResponse().map(roleRepository.save(role));
+    }
+
+    @Override
+    public List<PermissionDTO> getPermissions(String accountId, Long roleId) {
+        return findInAccount(accountId, roleId).getPermissions().stream().map(PermissionMapper.entityToDto()::map).toList();
+    }
+
+    /** Permissions of the actor's account; those the role does not have yet must be the actor's own (no privilege escalation). */
+    private Set<PermissionEntity> findGrantable(RoleEntity role, Collection<Long> permissionIds, AuthenticatedUser actor) {
+        // getPermissionById only finds permissions of this account
+        Set<PermissionEntity> permissions = permissionIds.stream().distinct()
+                .map(id -> permissionService.getPermissionById(actor.getAccountId(), id)).collect(Collectors.toSet());
+        if (permissions.stream().anyMatch(permission -> !role.getPermissions().contains(permission) && !actor.hasPermission(permission.getValue()))) {
+            throw new AccessDeniedException("You can only give permissions that you have yourself");
+        }
+        return permissions;
     }
 
     @Override

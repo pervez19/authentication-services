@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.util.Set;
+
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/users")
@@ -50,6 +52,13 @@ public class UserRestController {
     @PatchMapping("/{id}")
     public ResponseEntity<?> patchUser(@RequestBody UserDTO userDTO, @PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
         return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.patchUser(userDTO, id, user)));
+    }
+
+    /** Body: the ids of all roles the user must have, e.g. [1, 2]; [] removes them all. */
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ")")
+    @PutMapping("/{id}/roles")
+    public ResponseEntity<?> setUserRoles(@RequestBody Set<Long> roleIds, @PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "User Roles Updated Successfully", userService.setRoles(id, roleIds, user)));
     }
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.DELETE_USER + ")")

@@ -38,11 +38,12 @@ class AccountIsolationTest {
     private final PermissionRepository permissions = mock(PermissionRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
+    private final TokenRevocationService revocation = mock(TokenRevocationService.class);
 
     private final PermissionServiceImpl permissionService = new PermissionServiceImpl(permissions, roles);
     private final RoleServiceImpl roleService = new RoleServiceImpl(roles, permissionService, users);
     private final UserDetailsServiceImpl userService = new UserDetailsServiceImpl(
-            users, roleService, mock(TokenRevocationService.class), mock(UserProfileRepository.class), encoder);
+            users, roleService, revocation, mock(UserProfileRepository.class), encoder);
 
     @Test
     void roleOfAnotherAccountIsNotFound() {
@@ -201,6 +202,104 @@ class AccountIsolationTest {
         assertThat(admin.getPermissions()).contains(saved.getValue());
     }
 
+    @Test
+    void nobodyCanMakeASecondSuperAdmin() {
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(user(2L, RoleEnum.ROLE_ADMIN)));
+        when(users.findByEmail(any())).thenReturn(Optional.empty());
+        when(roles.findAllByIdInAndAccountId(Set.of(1L), "ACC-1")).thenReturn(List.of(role(RoleEnum.ROLE_SUPER_ADMIN)));
+        SignupDTO newUser = new SignupDTO();
+        newUser.setRoleIds(List.of(1L));
+
+        assertThatThrownBy(() -> userService.setRoles(2L, Set.of(1L), me)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> userService.patchUser(new UserDTO().setRoleIds(List.of(1L)), 2L, me)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> userService.createUser(newUser, me)).isInstanceOf(AccessDeniedException.class);
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void setRolesReplacesTheRolesAndSignsTheUserOutOnlyWhenOneIsLost() {
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity bob = user(2L, RoleEnum.ROLE_ADMIN);
+        RoleEntity admin = bob.getRoles().iterator().next();
+        RoleEntity editor = role(RoleEnum.ROLE_MODERATOR, "read-users");
+        when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(bob));
+        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(roles.findAllByIdInAndAccountId(Set.of(1L, 2L), "ACC-1")).thenReturn(List.of(admin, editor));
+        when(roles.findAllByIdInAndAccountId(Set.of(2L), "ACC-1")).thenReturn(List.of(editor));
+
+        userService.setRoles(2L, Set.of(1L, 2L), me);
+        assertThat(bob.getRoles()).containsExactlyInAnyOrder(admin, editor);
+        verifyNoInteractions(revocation);
+
+        userService.setRoles(2L, Set.of(2L), me);
+        assertThat(bob.getRoles()).containsExactly(editor);
+        verify(revocation).revokeAllTokensOf(bob.getEmail());
+
+        userService.setRoles(2L, Set.of(), me);
+        assertThat(bob.getRoles()).isEmpty();
+    }
+
+    @Test
+    void lastSuperAdminKeepsTheRoleButAnExtraOneCanLoseIt() {
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        UserEntity other = user(3L, RoleEnum.ROLE_SUPER_ADMIN);
+        when(users.findByIdAndAccountId(3L, "ACC-1")).thenReturn(Optional.of(other));
+        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(users.countByAccountIdAndRoles_Code("ACC-1", RoleEnum.ROLE_SUPER_ADMIN)).thenReturn(1L, 2L);
+
+        assertThatThrownBy(() -> userService.setRoles(3L, Set.of(), me)).isInstanceOf(BadRequestException.class);
+        userService.setRoles(3L, Set.of(), me); // an account from before the one-Super-Admin rule
+        assertThat(other.getRoles()).isEmpty();
+    }
+
+    @Test
+    void nobodyChangesTheirOwnRolesOrDeletesThemselves() {
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN);
+        when(users.findByIdAndAccountId(100L, "ACC-1")).thenReturn(Optional.of(me));
+        assertThatThrownBy(() -> userService.setRoles(100L, Set.of(), me)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> userService.patchUser(new UserDTO().setRoleIds(List.of(2L)), 100L, me)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> userService.deleteById(100L, me)).isInstanceOf(BadRequestException.class);
+        verify(users, never()).save(any());
+        verify(users, never()).deleteById(any());
+    }
+
+    @Test
+    void nobodyGivesPermissionsTheyDoNotHave() {
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN).setRoles(Set.of(role(RoleEnum.ROLE_ADMIN, "read-users")));
+        RoleEntity target = role(RoleEnum.ROLE_MODERATOR);
+        when(roles.findByIdAndAccountId(5L, "ACC-1")).thenReturn(Optional.of(target));
+        when(roles.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(permissions.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(permission("read-users")));
+        when(permissions.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(permission("delete-user")));
+
+        assertThatThrownBy(() -> roleService.setPermissions(5L, Set.of(1L, 2L), me)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> roleService.updateRolePermission(new RolePermissionRequestDTO().setRoleId(5L).setPermissionIds(List.of(2L)), me))
+                .isInstanceOf(AccessDeniedException.class);
+        roleService.setPermissions(5L, Set.of(1L), me); // their own permission is fine
+        assertThat(target.getPermissions()).containsExactly(permission("read-users"));
+
+        // nor through a role that can do more than they can
+        when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(user(2L, RoleEnum.ROLE_MODERATOR)));
+        when(roles.findAllByIdInAndAccountId(Set.of(6L), "ACC-1")).thenReturn(List.of(role(RoleEnum.ROLE_MODERATOR, "delete-user").setId(6L)));
+        assertThatThrownBy(() -> userService.setRoles(2L, Set.of(6L), me)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void setPermissionsReplacesThemButNotOnDefaultRoles() {
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN); // does not have delete-user, but the role already does: it may stay
+        RoleEntity editor = role(RoleEnum.ROLE_MODERATOR, "read-users", "delete-user");
+        when(roles.findByIdAndAccountId(5L, "ACC-1")).thenReturn(Optional.of(editor));
+        when(roles.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(permissions.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(permission("delete-user")));
+
+        roleService.setPermissions(5L, Set.of(2L), me);
+        assertThat(editor.getPermissions()).containsExactly(permission("delete-user"));
+
+        when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_ADMIN).setIsDefault(true)));
+        assertThatThrownBy(() -> roleService.setPermissions(1L, Set.of(), me)).isInstanceOf(BadRequestException.class);
+    }
+
     private static UserEntity signIn(RoleEnum role) {
         return user(100L, role);
     }
@@ -210,7 +309,15 @@ class AccountIsolationTest {
                 .setRoles(new HashSet<>(Set.of(role(role))));
     }
 
-    private static RoleEntity role(RoleEnum code) {
-        return new RoleEntity().setAccountId("ACC-1").setCode(code).setPermissions(new HashSet<>());
+    private static RoleEntity role(RoleEnum code, String... permissionValues) {
+        RoleEntity role = new RoleEntity().setId(code.ordinal() + 1L).setAccountId("ACC-1").setCode(code).setPermissions(new HashSet<>());
+        for (String value : permissionValues) {
+            role.getPermissions().add(permission(value));
+        }
+        return role;
+    }
+
+    private static PermissionEntity permission(String value) {
+        return new PermissionEntity().setAccountId("ACC-1").setValue(value);
     }
 }

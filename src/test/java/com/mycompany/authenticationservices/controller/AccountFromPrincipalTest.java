@@ -108,6 +108,13 @@ class AccountFromPrincipalTest {
         verify(roles).getPermissionByRoleIds("ACC-1", Set.of(7L));
         verify(roles).delete("ACC-1", 7L);
 
+        call(alice, HttpMethod.GET, "/api/v1/roles/7/permissions", null).andExpect(status().isOk());
+        call(alice, HttpMethod.PUT, "/api/v1/roles/7/permissions", "[1,2]").andExpect(status().isOk());
+        call(alice, HttpMethod.PUT, "/api/v1/users/7/roles", "[]").andExpect(status().isOk());
+        verify(roles).getPermissions("ACC-1", 7L);
+        verify(roles).setPermissions(7L, Set.of(1L, 2L), alice);
+        verify(users).setRoles(7L, Set.of(), alice);
+
         call(alice, HttpMethod.GET, "/api/v1/permissions", null).andExpect(status().isOk());
         call(alice, HttpMethod.GET, "/api/v1/permissions/7", null).andExpect(status().isOk());
         call(alice, HttpMethod.DELETE, "/api/v1/permissions/7", null).andExpect(status().isNoContent());
@@ -220,6 +227,8 @@ class AccountFromPrincipalTest {
         call(bob, HttpMethod.POST, "/api/v1/roles", body).andExpect(status().isForbidden());
         call(bob, HttpMethod.PUT, "/api/v1/roles", body).andExpect(status().isForbidden());
         call(bob, HttpMethod.POST, "/api/v1/roles/role-permission", body).andExpect(status().isForbidden());
+        call(bob, HttpMethod.PUT, "/api/v1/roles/7/permissions", "[1]").andExpect(status().isForbidden());
+        call(bob, HttpMethod.PUT, "/api/v1/users/1/roles", "[1]").andExpect(status().isForbidden());
         call(bob, HttpMethod.POST, "/api/v1/permissions", body).andExpect(status().isForbidden());
         call(bob, HttpMethod.PUT, "/api/v1/permissions", body).andExpect(status().isForbidden());
         call(bob, HttpMethod.PUT, "/api/v1/account-details", body).andExpect(status().isForbidden());

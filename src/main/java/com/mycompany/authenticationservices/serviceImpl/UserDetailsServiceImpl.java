@@ -90,7 +90,7 @@ public class UserDetailsServiceImpl implements UserService {
                 .setId(null) // always insert: an id from the request must never overwrite an existing user
                 .setAccountId(accountId)
                 .setPassword(passwordEncoder.encode(signupDTO.getPassword()))
-                .setRoles(resolveRoles(accountId, signupDTO.getRoleIds(), actor));
+                .setRoles(resolveRoles(Set.of(), signupDTO.getRoleIds(), actor));
 
         UserEntity savedUser = userRepository.save(userEntity);
         userProfileRepository.createFor(savedUser);
@@ -118,10 +118,8 @@ public class UserDetailsServiceImpl implements UserService {
     public void deleteById(Long id, AuthenticatedUser actor) {
         UserEntity user = findInAccount(actor.getAccountId(), id);
         checkCanChange(user, actor);
-        if (user.hasRole(RoleEnum.ROLE_SUPER_ADMIN)
-                && userRepository.countByAccountIdAndRoles_Code(user.getAccountId(), RoleEnum.ROLE_SUPER_ADMIN) <= 1) {
-            throw new BadRequestException("The last Super Admin of an account cannot be deleted");
-        }
+        checkNotSelf(user, actor, "You cannot delete yourself");
+        checkNotLastSuperAdmin(user, "The last Super Admin of an account cannot be deleted");
         userProfileRepository.deleteByUser(user); // the profile row references the user, so it goes first
         userRepository.deleteById(id);
         tokenRevocationService.revokeAllTokensOf(user.getEmail()); // tokens already issued stop working at the gateway
@@ -182,9 +180,29 @@ public class UserDetailsServiceImpl implements UserService {
             user.setName(newUser.getName().trim());
         }
         if (!ObjectUtils.isEmpty(newUser.getRoleIds())) {
-            user.getRoles().addAll(resolveRoles(accountId, newUser.getRoleIds(), actor));
+            checkNotSelf(user, actor, "You cannot change your own roles");
+            addMissingRoles(user, resolveRoles(user.getRoles(), newUser.getRoleIds(), actor));
         }
         return UserMapper.entityToDto().map(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public UserDTO setRoles(Long id, Set<Long> roleIds, AuthenticatedUser actor) {
+        UserEntity user = findInAccount(actor.getAccountId(), id);
+        checkCanChange(user, actor);
+        checkNotSelf(user, actor, "You cannot change your own roles");
+        Set<RoleEntity> wanted = resolveRoles(user.getRoles(), roleIds, actor);
+        if (wanted.stream().noneMatch(role -> role.getCode() == RoleEnum.ROLE_SUPER_ADMIN)) {
+            checkNotLastSuperAdmin(user, "The last Super Admin of an account must keep that role");
+        }
+        boolean lostRole = user.getRoles().removeIf(role -> !hasId(wanted, role.getId()));
+        addMissingRoles(user, wanted);
+        UserEntity saved = userRepository.save(user);
+        if (lostRole) {
+            tokenRevocationService.revokeAllTokensOf(user.getEmail()); // issued tokens still carry the old permissions
+        }
+        return UserMapper.entityToDto().map(saved);
     }
 
     private UserEntity findInAccount(String accountId, Long id) {
@@ -199,13 +217,48 @@ public class UserDetailsServiceImpl implements UserService {
         }
     }
 
-    /** Roles of the given account; only a Super Admin can hand out the Super Admin role. */
-    private Set<RoleEntity> resolveRoles(String accountId, List<Long> roleIds, AuthenticatedUser actor) {
-        Set<RoleEntity> roles = roleService.getForAssignment(accountId, Optional.ofNullable(roleIds).orElse(List.of()));
-        if (roles.stream().anyMatch(role -> role.getCode() == RoleEnum.ROLE_SUPER_ADMIN) && !actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
-            throw new AccessDeniedException("Only a Super Admin can assign the Super Admin role");
+    // Otherwise a user could give themselves more rights, or lock themselves out.
+    private static void checkNotSelf(UserEntity user, AuthenticatedUser actor, String message) {
+        if (actor.getId().equals(user.getId())) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    private void checkNotLastSuperAdmin(UserEntity user, String message) {
+        if (user.hasRole(RoleEnum.ROLE_SUPER_ADMIN)
+                && userRepository.countByAccountIdAndRoles_Code(user.getAccountId(), RoleEnum.ROLE_SUPER_ADMIN) <= 1) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    /**
+     * Roles of the actor's account. Roles the user does not have yet ({@code currentRoles}) are checked:
+     * an account has one Super Admin (who signed up), so nobody can hand out that role, and nobody can
+     * give another user permissions they do not have themselves.
+     */
+    private Set<RoleEntity> resolveRoles(Set<RoleEntity> currentRoles, Collection<Long> roleIds, AuthenticatedUser actor) {
+        Set<RoleEntity> roles = roleService.getForAssignment(actor.getAccountId(), Optional.ofNullable(roleIds).orElse(List.of()));
+        for (RoleEntity role : roles) {
+            if (hasId(currentRoles, role.getId())) {
+                continue;
+            }
+            if (role.getCode() == RoleEnum.ROLE_SUPER_ADMIN) {
+                throw new AccessDeniedException("An account has only one Super Admin; the role cannot be assigned");
+            }
+            if (!role.getPermissions().stream().allMatch(permission -> actor.hasPermission(permission.getValue()))) {
+                throw new AccessDeniedException("You can only assign roles whose permissions you have yourself");
+            }
         }
         return roles;
+    }
+
+    private static void addMissingRoles(UserEntity user, Set<RoleEntity> roles) {
+        roles.stream().filter(role -> !hasId(user.getRoles(), role.getId())).forEach(user.getRoles()::add);
+    }
+
+    // By id, not contains(): RoleEntity's hash includes its permissions, which Hibernate may load after filling the set.
+    private static boolean hasId(Set<RoleEntity> roles, Long id) {
+        return roles.stream().anyMatch(role -> role.getId().equals(id));
     }
 
     private void checkUpdatedUserIsExist(UserDTO userDTO, Long id) {

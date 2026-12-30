@@ -15,4 +15,10 @@ public interface AuthenticatedUser extends UserDetails {
     String getAccountId();
 
     boolean hasRole(RoleEnum code);
+
+    /** Same rule as {@code @PreAuthorize} (AuthorizationConstants): a Super Admin has every permission. */
+    default boolean hasPermission(String value) {
+        return hasRole(RoleEnum.ROLE_SUPER_ADMIN)
+                || getAuthorities().stream().anyMatch(authority -> authority.getAuthority().equals(value));
+    }
 }

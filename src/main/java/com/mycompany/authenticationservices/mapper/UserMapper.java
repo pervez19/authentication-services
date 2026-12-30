@@ -17,7 +17,8 @@ public class UserMapper {
                 .setEmail(entity.getEmail())
                 .setRoles(entity.getRoles().stream().map(RoleEntity::getCode).toList())
                 .setRoleIds(entity.getRoles().stream().map(RoleEntity::getId).toList())
-                .setCreatedAt(entity.getCreatedAt());
+                .setCreatedAt(entity.getCreatedAt())
+                .setEnabled(entity.isEnabled());
     }
 
     /** Account, password and roles are not mapped: callers set the account, encode the password and resolve the roles. */

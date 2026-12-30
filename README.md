@@ -154,7 +154,7 @@ not open the system.
 | Load user from DB | A user deleted or disabled 1 minute ago still holding a valid token |
 | Permission | A user doing what their role does not allow |
 | Account id | A user of ACC-1 reading or changing ACC-2 data |
-| Business rules | An Admin changing the Super Admin; deleting the last Super Admin; assigning the Super Admin role; changing your own roles or deleting yourself; giving permissions (directly or through a role) that you do not have |
+| Business rules | An Admin changing the Super Admin; deleting the last Super Admin; assigning the Super Admin role; changing your own roles, deactivating or deleting yourself; giving permissions (directly or through a role) that you do not have |
 
 ---
 
@@ -395,6 +395,7 @@ each environment (local, UAT, production).
 |---|---|---|
 | `search` | - | text contained in name / email (users), name / description (roles), name / value / description (permissions) |
 | `roleId` | - | users only: users who have this role |
+| `enabled` | - | users only: `true` = active, `false` = deactivated |
 | `isDefault` | - | roles only: `true` = created with the account, `false` = added later |
 | `createdAtFrom`, `createdAtTo` | - | users and roles only: created in this period, epoch milliseconds, both included |
 | `isPagedResult` | `true` | `false` returns the whole list as a plain array |

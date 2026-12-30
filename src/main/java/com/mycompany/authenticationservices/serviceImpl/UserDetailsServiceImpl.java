@@ -67,11 +67,11 @@ public class UserDetailsServiceImpl implements UserService {
     @Override
     public Object findAll(String accountId, UserFilter filter) {
         if (filter.pagedResult()) {
-            return PagedResult.of(userRepository.search(accountId, filter.searchPattern(), filter.roleIdOrAny(), filter.createdFromOrMin(), filter.createdToOrMax(),
+            return PagedResult.of(userRepository.search(accountId, filter.searchPattern(), filter.roleIdOrAny(), filter.enabledValues(), filter.createdFromOrMin(), filter.createdToOrMax(),
                     filter.toPageable(SORT_FIELDS, "createdAt")),
                     UserMapper.entityToDto());
         }
-        return ListResultBuilder.build(userRepository.search(accountId, filter.searchPattern(), filter.roleIdOrAny(), filter.createdFromOrMin(), filter.createdToOrMax(),
+        return ListResultBuilder.build(userRepository.search(accountId, filter.searchPattern(), filter.roleIdOrAny(), filter.enabledValues(), filter.createdFromOrMin(), filter.createdToOrMax(),
                     filter.toSort(SORT_FIELDS, "createdAt")),
                 UserMapper.entityToDto());
     }
@@ -186,6 +186,22 @@ public class UserDetailsServiceImpl implements UserService {
             addMissingRoles(user, resolveRoles(user.getRoles(), newUser.getRoleIds(), actor));
         }
         return UserMapper.entityToDto().map(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public UserDTO setEnabled(Long id, boolean enabled, AuthenticatedUser actor) {
+        UserEntity user = findInAccount(actor.getAccountId(), id);
+        checkCanChange(user, actor);
+        checkNotSelf(user, actor, "You cannot activate or deactivate yourself");
+        if (!enabled && user.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
+            throw new BadRequestException("The Super Admin cannot be deactivated");
+        }
+        UserEntity saved = userRepository.save(user.setEnabled(enabled));
+        if (!enabled) {
+            tokenRevocationService.revokeAllTokensOf(user.getEmail()); // tokens already issued stop working at the gateway
+        }
+        return UserMapper.entityToDto().map(saved);
     }
 
     @Override

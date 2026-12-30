@@ -16,6 +16,8 @@ public interface UserService extends UserDetailsService, UserDetailsPasswordServ
 	UserDTO getById(String accountId, Long id);
 	UserDTO updateUser(UserDTO newUser, Long id, AuthenticatedUser actor);
 	UserDTO patchUser(UserDTO newUser, Long id, AuthenticatedUser actor);
+	/** A deactivated user is signed out everywhere and cannot sign in until activated again. */
+	UserDTO setEnabled(Long id, boolean enabled, AuthenticatedUser actor);
 	/** Makes these the user's only roles; a user who loses one is signed out everywhere. */
 	UserDTO setRoles(Long id, Set<Long> roleIds, AuthenticatedUser actor);
 

@@ -265,6 +265,38 @@ class AccountIsolationTest {
     }
 
     @Test
+    void deactivatingSignsTheUserOutAndActivatingDoesNot() {
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN);
+        UserEntity bob = user(2L, RoleEnum.ROLE_MODERATOR);
+        when(users.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(bob));
+        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(userService.setEnabled(2L, false, me).getEnabled()).isFalse();
+        verify(revocation).revokeAllTokensOf(bob.getEmail());
+        assertThat(userService.setEnabled(2L, true, me).getEnabled()).isTrue();
+        verifyNoMoreInteractions(revocation);
+    }
+
+    @Test
+    void aSuperAdminIsNeverDeactivatedNotEvenByAnotherSuperAdmin() {
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
+        when(users.findByIdAndAccountId(3L, "ACC-1")).thenReturn(Optional.of(user(3L, RoleEnum.ROLE_SUPER_ADMIN)));
+        assertThatThrownBy(() -> userService.setEnabled(3L, false, me)).isInstanceOf(BadRequestException.class);
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void nobodyDeactivatesThemselvesOrASuperAdminWhoOutranksThem() {
+        UserEntity me = signIn(RoleEnum.ROLE_ADMIN);
+        when(users.findByIdAndAccountId(100L, "ACC-1")).thenReturn(Optional.of(me));
+        when(users.findByIdAndAccountId(3L, "ACC-1")).thenReturn(Optional.of(user(3L, RoleEnum.ROLE_SUPER_ADMIN)));
+        assertThatThrownBy(() -> userService.setEnabled(100L, false, me)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> userService.setEnabled(3L, false, me)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> userService.setEnabled(9L, false, me)).isInstanceOf(DataNotFoundException.class); // other account
+        verify(users, never()).save(any());
+    }
+
+    @Test
     void nobodyGivesPermissionsTheyDoNotHave() {
         UserEntity me = signIn(RoleEnum.ROLE_ADMIN).setRoles(Set.of(role(RoleEnum.ROLE_ADMIN, "read-users")));
         RoleEntity target = role(RoleEnum.ROLE_MODERATOR);

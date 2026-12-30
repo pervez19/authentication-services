@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,17 +32,20 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 			and (lower(coalesce(u.name, '')) like :search escape '!'
 				or lower(coalesce(u.email, '')) like :search escape '!')
 			and (:roleId = 0 or exists (select r.id from u.roles r where r.id = :roleId))
+			and u.enabled in :enabledValues
 			and u.createdAt between :createdFrom and :createdTo
 			""";
 
 	/** One page of the users of an account; {@code search} comes from SearchFilter.searchPattern(), {@code roleId} 0 = any role. */
 	@Query(SEARCH)
 	Page<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, @Param("roleId") long roleId,
+			@Param("enabledValues") Collection<Boolean> enabledValues,
 			@Param("createdFrom") long createdFrom, @Param("createdTo") long createdTo, Pageable pageable);
 
 	/** The same list without paging. */
 	@Query(SEARCH)
 	List<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, @Param("roleId") long roleId,
+			@Param("enabledValues") Collection<Boolean> enabledValues,
 			@Param("createdFrom") long createdFrom, @Param("createdTo") long createdTo, Sort sort);
 
 	Optional<UserEntity> findByIdAndAccountId(Long id, String accountId);

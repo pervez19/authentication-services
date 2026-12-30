@@ -54,6 +54,18 @@ public class UserRestController {
         return ResponseEntity.ok(new Response("success", "User Updated Successful", userService.patchUser(userDTO, id, user)));
     }
 
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ")")
+    @PutMapping("/{id}/activate")
+    public ResponseEntity<?> activateUser(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "User Activated Successfully", userService.setEnabled(id, true, user)));
+    }
+
+    @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ")")
+    @PutMapping("/{id}/deactivate")
+    public ResponseEntity<?> deactivateUser(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "User Deactivated Successfully", userService.setEnabled(id, false, user)));
+    }
+
     /** Body: the ids of all roles the user must have, e.g. [1, 2]; [] removes them all. */
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.UPDATE_USER + ")")
     @PutMapping("/{id}/roles")

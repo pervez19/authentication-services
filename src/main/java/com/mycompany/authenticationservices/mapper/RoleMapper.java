@@ -37,7 +37,8 @@ public class RoleMapper {
                 .setCode(entity.getCode())
                 .setDescription(entity.getDescription())
                 .setWelcomePageURL(entity.getWelcomePageURL())
-                .setIsDefault(entity.getIsDefault());
+                .setIsDefault(entity.getIsDefault())
+                .setCreatedAt(entity.getCreatedAt());
         return dto;
     }
 }

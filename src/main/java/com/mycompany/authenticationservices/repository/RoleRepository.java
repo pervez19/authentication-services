@@ -21,15 +21,19 @@ public interface RoleRepository extends JpaRepository<RoleEntity,Long> {
             where r.accountId = :accountId
             and (lower(coalesce(r.name, '')) like :search escape '!'
                 or lower(coalesce(r.description, '')) like :search escape '!')
+            and r.isDefault in :defaultValues
+            and r.createdAt between :createdFrom and :createdTo
             """;
 
     /** One page of the roles of an account; {@code search} comes from SearchFilter.searchPattern(). */
     @Query(SEARCH)
-    Page<RoleEntity> search(@Param("accountId") String accountId, @Param("search") String search, Pageable pageable);
+    Page<RoleEntity> search(@Param("accountId") String accountId, @Param("search") String search, @Param("defaultValues") Collection<Boolean> defaultValues,
+            @Param("createdFrom") long createdFrom, @Param("createdTo") long createdTo, Pageable pageable);
 
     /** The same list without paging. */
     @Query(SEARCH)
-    List<RoleEntity> search(@Param("accountId") String accountId, @Param("search") String search, Sort sort);
+    List<RoleEntity> search(@Param("accountId") String accountId, @Param("search") String search, @Param("defaultValues") Collection<Boolean> defaultValues,
+            @Param("createdFrom") long createdFrom, @Param("createdTo") long createdTo, Sort sort);
 
     List<RoleEntity> findAllByIdInAndAccountId(Collection<Long> ids, String accountId);
 

@@ -1,6 +1,6 @@
 package com.mycompany.authenticationservices.controller;
 
-import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.filter.RoleFilter;
 import com.mycompany.authenticationservices.helper.AuthorizationConstants;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.mycompany.authenticationservices.security.AuthenticatedUser;
@@ -29,7 +29,7 @@ public class RoleRestController {
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_ROLES + ")")
     @GetMapping
-    public ResponseEntity<?> getRoles(@AuthenticationPrincipal AuthenticatedUser user, SearchFilter filter) {
+    public ResponseEntity<?> getRoles(@AuthenticationPrincipal AuthenticatedUser user, RoleFilter filter) {
         log.info("getting all role data from DB ");
         return ResponseEntity.ok(new Response("success", "Role List Retrieved Successfully", roleService.findAll(user.getAccountId(), filter)));
     }

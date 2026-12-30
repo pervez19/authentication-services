@@ -12,7 +12,7 @@ import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
-import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.filter.RoleFilter;
 import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.RoleRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
@@ -128,12 +128,14 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public Object findAll(String accountId, SearchFilter filter) {
+    public Object findAll(String accountId, RoleFilter filter) {
         if (filter.pagedResult()) {
-            return PagedResult.of(roleRepository.search(accountId, filter.searchPattern(), filter.toPageable(SORT_FIELDS, "createdAt")),
+            return PagedResult.of(roleRepository.search(accountId, filter.searchPattern(), filter.defaultValues(), filter.createdFromOrMin(), filter.createdToOrMax(),
+                    filter.toPageable(SORT_FIELDS, "createdAt")),
                     RoleMapper.entityToDto());
         }
-        return ListResultBuilder.build(roleRepository.search(accountId, filter.searchPattern(), filter.toSort(SORT_FIELDS, "createdAt")),
+        return ListResultBuilder.build(roleRepository.search(accountId, filter.searchPattern(), filter.defaultValues(), filter.createdFromOrMin(), filter.createdToOrMax(),
+                    filter.toSort(SORT_FIELDS, "createdAt")),
                 RoleMapper.entityToDto());
     }
 

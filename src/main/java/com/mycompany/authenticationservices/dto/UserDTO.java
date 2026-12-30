@@ -29,6 +29,8 @@ public class UserDTO {
     private String email;
     private List<RoleEnum> roles; // read-only: the types of the user's roles
     private List<Long> roleIds; // roles of the account to assign (create), or to add (patch); returned as the user's roles
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long createdAt; // epoch milliseconds
 }
 
 

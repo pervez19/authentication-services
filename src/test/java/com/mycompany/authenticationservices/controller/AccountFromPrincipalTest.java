@@ -8,7 +8,9 @@ import com.mycompany.authenticationservices.entity.PermissionEntity;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.entity.UserEntity;
 import com.mycompany.authenticationservices.enums.RoleEnum;
+import com.mycompany.authenticationservices.filter.RoleFilter;
 import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.filter.UserFilter;
 import com.mycompany.authenticationservices.security.Config;
 import com.mycompany.authenticationservices.security.JwtConfig;
 import com.mycompany.authenticationservices.security.JwtTokenService;
@@ -36,6 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -135,19 +138,33 @@ class AccountFromPrincipalTest {
     @Test
     void listsReadSearchAndPagingFromTheQueryString() throws Exception {
         String query = "?search=ali&isPagedResult=false&pageNo=2&pageSize=5&sortBy=name&sortDirection=ASC";
-        SearchFilter expected = new SearchFilter();
-        expected.setSearch("ali");
-        expected.setIsPagedResult(false);
-        expected.setPageNo(2);
-        expected.setPageSize(5);
-        expected.setSortBy("name");
-        expected.setSortDirection("ASC");
         for (String list : new String[]{"users", "roles", "permissions"}) {
             call(user(RoleEnum.ROLE_SUPER_ADMIN), HttpMethod.GET, "/api/v1/" + list + query, null).andExpect(status().isOk());
         }
-        verify(users).findAll("ACC-1", expected);
-        verify(roles).findAll("ACC-1", expected);
-        verify(permissions).findAll("ACC-1", expected);
+        verify(users).findAll("ACC-1", expected(new UserFilter()));
+        verify(roles).findAll("ACC-1", expected(new RoleFilter()));
+        verify(permissions).findAll("ACC-1", expected(new SearchFilter()));
+    }
+
+    private static <F extends SearchFilter> F expected(F filter) {
+        filter.setSearch("ali");
+        filter.setIsPagedResult(false);
+        filter.setPageNo(2);
+        filter.setPageSize(5);
+        filter.setSortBy("name");
+        filter.setSortDirection("ASC");
+        return filter;
+    }
+
+    @Test
+    void usersFilterByRoleRolesByDefaultAndBothByCreationTime() throws Exception {
+        UserEntity alice = user(RoleEnum.ROLE_SUPER_ADMIN);
+        call(alice, HttpMethod.GET, "/api/v1/users?roleId=7&createdAtFrom=1000&createdAtTo=2000", null).andExpect(status().isOk());
+        call(alice, HttpMethod.GET, "/api/v1/roles?isDefault=false", null).andExpect(status().isOk());
+        verify(users).findAll(eq("ACC-1"), argThat(filter -> filter.roleIdOrAny() == 7
+                && filter.createdFromOrMin() == 1000 && filter.createdToOrMax() == 2000));
+        verify(roles).findAll(eq("ACC-1"), argThat(filter -> filter.defaultValues().equals(List.of(false))
+                && filter.createdFromOrMin() == 0 && filter.createdToOrMax() == Long.MAX_VALUE));
     }
 
     @Test

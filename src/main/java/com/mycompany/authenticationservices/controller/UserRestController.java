@@ -3,7 +3,7 @@ package com.mycompany.authenticationservices.controller;
 import com.mycompany.authenticationservices.dto.Response;
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
-import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.filter.UserFilter;
 import com.mycompany.authenticationservices.helper.AuthorizationConstants;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.mycompany.authenticationservices.security.AuthenticatedUser;
@@ -76,7 +76,7 @@ public class UserRestController {
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")
     @GetMapping
-    public ResponseEntity<?> getUsers(@AuthenticationPrincipal AuthenticatedUser user, SearchFilter filter) {
+    public ResponseEntity<?> getUsers(@AuthenticationPrincipal AuthenticatedUser user, UserFilter filter) {
         return ResponseEntity.ok(new Response("success", "User Found", userService.findAll(user.getAccountId(), filter)));
     }
 }

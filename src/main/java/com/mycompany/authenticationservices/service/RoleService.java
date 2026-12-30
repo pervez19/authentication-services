@@ -7,7 +7,7 @@ import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionRequestDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionResponseDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
-import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.filter.RoleFilter;
 import com.mycompany.authenticationservices.security.AuthenticatedUser;
 
 import java.util.Collection;
@@ -31,7 +31,7 @@ public interface RoleService {
     RoleDTO findById(String accountId, Long id);
 
     /** A PagedResult, or the whole List when isPagedResult=false. */
-    Object findAll(String accountId, SearchFilter filter);
+    Object findAll(String accountId, RoleFilter filter);
 
     RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, AuthenticatedUser actor);
 

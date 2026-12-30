@@ -29,4 +29,6 @@ public class RoleDTO {
     private Boolean isDefault; // read-only: ignored on create/update
     @JsonProperty(access = JsonProperty.Access.READ_ONLY) // in responses only; requests use the AuthenticatedUser's
     private String accountId;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long createdAt; // epoch milliseconds
 }

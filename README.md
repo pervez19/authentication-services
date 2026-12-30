@@ -394,6 +394,9 @@ each environment (local, UAT, production).
 | Parameter | Default | Meaning |
 |---|---|---|
 | `search` | - | text contained in name / email (users), name / description (roles), name / value / description (permissions) |
+| `roleId` | - | users only: users who have this role |
+| `isDefault` | - | roles only: `true` = created with the account, `false` = added later |
+| `createdAtFrom`, `createdAtTo` | - | users and roles only: created in this period, epoch milliseconds, both included |
 | `isPagedResult` | `true` | `false` returns the whole list as a plain array |
 | `pageNo`, `pageSize` | `0`, `10` | first page is 0; at most 100 per page |
 | `sortBy`, `sortDirection` | `createdAt`, `DESC` | other fields: `name`, `updatedAt`, plus `email` (users), `code` (roles), `value` (permissions) |

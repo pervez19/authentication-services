@@ -13,7 +13,7 @@ import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
-import com.mycompany.authenticationservices.filter.SearchFilter;
+import com.mycompany.authenticationservices.filter.UserFilter;
 import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
@@ -65,12 +65,14 @@ public class UserDetailsServiceImpl implements UserService {
 
 
     @Override
-    public Object findAll(String accountId, SearchFilter filter) {
+    public Object findAll(String accountId, UserFilter filter) {
         if (filter.pagedResult()) {
-            return PagedResult.of(userRepository.search(accountId, filter.searchPattern(), filter.toPageable(SORT_FIELDS, "createdAt")),
+            return PagedResult.of(userRepository.search(accountId, filter.searchPattern(), filter.roleIdOrAny(), filter.createdFromOrMin(), filter.createdToOrMax(),
+                    filter.toPageable(SORT_FIELDS, "createdAt")),
                     UserMapper.entityToDto());
         }
-        return ListResultBuilder.build(userRepository.search(accountId, filter.searchPattern(), filter.toSort(SORT_FIELDS, "createdAt")),
+        return ListResultBuilder.build(userRepository.search(accountId, filter.searchPattern(), filter.roleIdOrAny(), filter.createdFromOrMin(), filter.createdToOrMax(),
+                    filter.toSort(SORT_FIELDS, "createdAt")),
                 UserMapper.entityToDto());
     }
 

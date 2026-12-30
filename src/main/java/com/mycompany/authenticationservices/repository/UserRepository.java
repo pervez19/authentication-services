@@ -30,15 +30,19 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 			where u.accountId = :accountId
 			and (lower(coalesce(u.name, '')) like :search escape '!'
 				or lower(coalesce(u.email, '')) like :search escape '!')
+			and (:roleId = 0 or exists (select r.id from u.roles r where r.id = :roleId))
+			and u.createdAt between :createdFrom and :createdTo
 			""";
 
-	/** One page of the users of an account; {@code search} comes from SearchFilter.searchPattern(). */
+	/** One page of the users of an account; {@code search} comes from SearchFilter.searchPattern(), {@code roleId} 0 = any role. */
 	@Query(SEARCH)
-	Page<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, Pageable pageable);
+	Page<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, @Param("roleId") long roleId,
+			@Param("createdFrom") long createdFrom, @Param("createdTo") long createdTo, Pageable pageable);
 
 	/** The same list without paging. */
 	@Query(SEARCH)
-	List<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, Sort sort);
+	List<UserEntity> search(@Param("accountId") String accountId, @Param("search") String search, @Param("roleId") long roleId,
+			@Param("createdFrom") long createdFrom, @Param("createdTo") long createdTo, Sort sort);
 
 	Optional<UserEntity> findByIdAndAccountId(Long id, String accountId);
 

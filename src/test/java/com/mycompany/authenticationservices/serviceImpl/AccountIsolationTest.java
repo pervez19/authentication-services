@@ -1,6 +1,5 @@
 package com.mycompany.authenticationservices.serviceImpl;
 
-import com.mycompany.authenticationservices.dto.PermissionDTO;
 import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.RolePermissionRequestDTO;
 import com.mycompany.authenticationservices.dto.SignupDTO;
@@ -40,7 +39,7 @@ class AccountIsolationTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final TokenRevocationService revocation = mock(TokenRevocationService.class);
 
-    private final PermissionServiceImpl permissionService = new PermissionServiceImpl(permissions, roles);
+    private final PermissionServiceImpl permissionService = new PermissionServiceImpl(permissions);
     private final RoleServiceImpl roleService = new RoleServiceImpl(roles, permissionService, users);
     private final UserDetailsServiceImpl userService = new UserDetailsServiceImpl(
             users, roleService, revocation, mock(UserProfileRepository.class), encoder);
@@ -57,7 +56,7 @@ class AccountIsolationTest {
     void permissionOfAnotherAccountCannotBeAssigned() {
         UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
         when(roles.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(role(RoleEnum.ROLE_MODERATOR)));
-        when(permissions.findByIdAndAccountId(50L, "ACC-1")).thenReturn(Optional.empty()); // permission 50 is ACC-2's
+        when(permissions.findReadableById(50L, "ACC-1")).thenReturn(Optional.empty()); // permission 50 is ACC-2's
         RolePermissionRequestDTO request = new RolePermissionRequestDTO().setRoleId(1L).setPermissionIds(List.of(50L));
         assertThatThrownBy(() -> roleService.updateRolePermission(request, me)).isInstanceOf(DataNotFoundException.class);
     }
@@ -159,12 +158,9 @@ class AccountIsolationTest {
     }
 
     @Test
-    void newAccountGetsSuperAdminAndAdminWithAllPermissionCopies() {
-        PermissionEntity template = new PermissionEntity();
-        template.setName("Read users");
-        template.setValue("read-users");
-        when(permissions.findAllByAccountIdIsNull()).thenReturn(List.of(template));
-        when(permissions.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+    void newAccountGetsSuperAdminAndAdminLinkedToTheSharedPermissions() {
+        PermissionEntity shared = permission("read-users").setId(1L).setAccountId(null);
+        when(permissions.findAllByAccountIdIsNull()).thenReturn(List.of(shared));
         when(roles.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         RoleEntity superAdmin = roleService.createDefaultRoles("ACC-9");
@@ -175,31 +171,12 @@ class AccountIsolationTest {
                 .containsExactly(RoleEnum.ROLE_SUPER_ADMIN, RoleEnum.ROLE_ADMIN);
         assertThat(saved.getAllValues()).allSatisfy(role -> {
             assertThat(role.getAccountId()).isEqualTo("ACC-9");
-            assertThat(role.getPermissions()).singleElement().satisfies(p -> {
-                assertThat(p.getAccountId()).isEqualTo("ACC-9"); // a copy, not the shared template
-                assertThat(p.getValue()).isEqualTo("read-users");
-            });
+            assertThat(role.getIsDefault()).isTrue();
+            assertThat(role.getPermissions()).containsExactly(shared);
         });
-        assertThat(saved.getAllValues()).allSatisfy(role -> assertThat(role.getIsDefault()).isTrue());
         assertThat(superAdmin.getCode()).isEqualTo(RoleEnum.ROLE_SUPER_ADMIN);
-    }
-
-    @Test
-    void newPermissionBelongsToAccountAndGoesToDefaultRoles() {
-        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN);
-        RoleEntity superAdmin = role(RoleEnum.ROLE_SUPER_ADMIN);
-        RoleEntity admin = role(RoleEnum.ROLE_ADMIN);
-        when(roles.findAllByAccountIdAndIsDefaultTrue("ACC-1")).thenReturn(List.of(superAdmin, admin));
-        when(permissions.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        permissionService.save("ACC-1", new PermissionDTO(77L, "Export", "export-report", null, null, "ACC-1"));
-
-        ArgumentCaptor<PermissionEntity> saved = ArgumentCaptor.forClass(PermissionEntity.class);
-        verify(permissions).save(saved.capture());
-        assertThat(saved.getValue().getId()).isNull(); // id 77 from the request must not overwrite anything
-        assertThat(saved.getValue().getAccountId()).isEqualTo("ACC-1");
-        assertThat(superAdmin.getPermissions()).contains(saved.getValue());
-        assertThat(admin.getPermissions()).contains(saved.getValue());
+        verify(permissions, never()).save(any()); // no permission rows per account
+        verify(permissions, never()).saveAll(any());
     }
 
     @Test
@@ -302,8 +279,8 @@ class AccountIsolationTest {
         RoleEntity target = role(RoleEnum.ROLE_MODERATOR);
         when(roles.findByIdAndAccountId(5L, "ACC-1")).thenReturn(Optional.of(target));
         when(roles.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(permissions.findByIdAndAccountId(1L, "ACC-1")).thenReturn(Optional.of(permission("read-users")));
-        when(permissions.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(permission("delete-user")));
+        when(permissions.findReadableById(1L, "ACC-1")).thenReturn(Optional.of(permission("read-users")));
+        when(permissions.findReadableById(2L, "ACC-1")).thenReturn(Optional.of(permission("delete-user")));
 
         assertThatThrownBy(() -> roleService.setPermissions(5L, Set.of(1L, 2L), me)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> roleService.updateRolePermission(new RolePermissionRequestDTO().setRoleId(5L).setPermissionIds(List.of(2L)), me))
@@ -323,7 +300,7 @@ class AccountIsolationTest {
         RoleEntity editor = role(RoleEnum.ROLE_MODERATOR, "read-users", "delete-user");
         when(roles.findByIdAndAccountId(5L, "ACC-1")).thenReturn(Optional.of(editor));
         when(roles.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(permissions.findByIdAndAccountId(2L, "ACC-1")).thenReturn(Optional.of(permission("delete-user")));
+        when(permissions.findReadableById(2L, "ACC-1")).thenReturn(Optional.of(permission("delete-user")));
 
         roleService.setPermissions(5L, Set.of(2L), me);
         assertThat(editor.getPermissions()).containsExactly(permission("delete-user"));

@@ -19,7 +19,7 @@ public interface RoleService {
     /** Roles of this account with the given ids, for assigning to a user; fails if any is not this account's. */
     Set<RoleEntity> getForAssignment(String accountId, Collection<Long> roleIds);
 
-    /** Creates the Super Admin and Admin roles of a new account, both with all its permissions; returns Super Admin. */
+    /** Creates the Super Admin and Admin roles of a new account, both with all shared permissions; returns Super Admin. */
     RoleEntity createDefaultRoles(String accountId);
 
     RoleDTO save(String accountId, RoleDTO roleDTO);

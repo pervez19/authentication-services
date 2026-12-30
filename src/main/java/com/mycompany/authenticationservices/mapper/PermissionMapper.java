@@ -16,13 +16,4 @@ public class PermissionMapper {
                 .setDescription(entity.getDescription())
                 .setUrl(entity.getUrl());
     }
-
-    public EntityDtoMapper<PermissionDTO, PermissionEntity> dtoToEntity() {
-        return dto -> new PermissionEntity()
-                .setId(dto.getId())
-                .setName(dto.getName())
-                .setValue(dto.getValue())
-                .setDescription(dto.getDescription())
-                .setUrl(dto.getUrl());
-    }
 }

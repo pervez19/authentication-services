@@ -89,7 +89,9 @@ A request travels through these layers, top to bottom. Each layer has one job.
    |                                            |
    +-- Users        alice, bob                  +-- Users        ...
    +-- Roles        Super Admin, Admin, ...     +-- Roles        ...
-   +-- Permissions  read-users, create-user...  +-- Permissions  ...
+
+  Permissions (read-users, create-user...) are shared: one list for all accounts, no account can change it.
+  Each account links them to its own roles (role_permission). Super Admin and Admin get all of them at signup.
 
   ACC-1 can never see or change anything of ACC-2.
   The person who signs up creates a new account and becomes its Super Admin.

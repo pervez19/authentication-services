@@ -37,10 +37,6 @@ public interface RoleRepository extends JpaRepository<RoleEntity,Long> {
 
     List<RoleEntity> findAllByIdInAndAccountId(Collection<Long> ids, String accountId);
 
-    List<RoleEntity> findAllByAccountIdAndIsDefaultTrue(String accountId);
-
-    List<RoleEntity> findAllByPermissions_Id(Long permissionId);
-
     boolean existsByAccountIdAndNameIgnoreCase(String accountId, String name);
 
     boolean existsByAccountIdAndNameIgnoreCaseAndIdNot(String accountId, String name, Long id);

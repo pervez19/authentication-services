@@ -1,7 +1,6 @@
 package com.mycompany.authenticationservices.controller;
 
 import com.mycompany.authenticationservices.dto.LoginResponseDTO;
-import com.mycompany.authenticationservices.dto.PermissionDTO;
 import com.mycompany.authenticationservices.dto.RoleDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
 import com.mycompany.authenticationservices.entity.PermissionEntity;
@@ -124,10 +123,8 @@ class AccountFromPrincipalTest {
 
         call(alice, HttpMethod.GET, "/api/v1/permissions", null).andExpect(status().isOk());
         call(alice, HttpMethod.GET, "/api/v1/permissions/7", null).andExpect(status().isOk());
-        call(alice, HttpMethod.DELETE, "/api/v1/permissions/7", null).andExpect(status().isNoContent());
         verify(permissions).findAll(eq("ACC-1"), any());
         verify(permissions).getPermissionById("ACC-1", 7L);
-        verify(permissions).delete("ACC-1", 7L);
 
         call(alice, HttpMethod.GET, "/api/v1/account-details", null).andExpect(status().isOk());
         call(alice, HttpMethod.PUT, "/api/v1/account-details", "{}").andExpect(status().isOk());
@@ -137,6 +134,15 @@ class AccountFromPrincipalTest {
         call(alice, HttpMethod.POST, "/api/v1/auth/reset-password",
                 "{\"currentPassword\":\"old-secret\",\"newPassword\":\"new-secret\"}").andExpect(status().isOk());
         verify(passwords).resetPassword(alice, "old-secret", "new-secret");
+    }
+
+    @Test
+    void permissionsAreReadOnlyEvenForASuperAdmin() throws Exception {
+        UserEntity alice = user(RoleEnum.ROLE_SUPER_ADMIN);
+        call(alice, HttpMethod.POST, "/api/v1/permissions", "{}").andExpect(status().isMethodNotAllowed());
+        call(alice, HttpMethod.PUT, "/api/v1/permissions", "{}").andExpect(status().isMethodNotAllowed());
+        call(alice, HttpMethod.DELETE, "/api/v1/permissions/7", null).andExpect(status().isMethodNotAllowed());
+        verifyNoInteractions(permissions);
     }
 
     @Test
@@ -209,7 +215,6 @@ class AccountFromPrincipalTest {
         String body = "{\"id\":99,\"accountId\":\"ACC-2\",\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"secret123\"}";
         when(users.createUser(any(), any())).thenReturn(new UserDTO().setId(7L).setAccountId("ACC-1"));
         when(roles.save(any(), any())).thenReturn(new RoleDTO());
-        when(permissions.save(any(), any())).thenReturn(new PermissionDTO());
 
         call(alice, HttpMethod.POST, "/api/v1/users", body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.id").value(7)) // still in responses
@@ -226,11 +231,6 @@ class AccountFromPrincipalTest {
         verify(roles).save(eq("ACC-1"), argThat(dto -> dto.getAccountId() == null));
         verify(roles).update(argThat(dto -> dto.getId() == 99 && dto.getAccountId() == null), eq(alice)); // 99 = the role to change
         verify(roles).updateRolePermission(any(), eq(alice));
-
-        call(alice, HttpMethod.POST, "/api/v1/permissions", body).andExpect(status().isCreated());
-        call(alice, HttpMethod.PUT, "/api/v1/permissions", body).andExpect(status().isOk());
-        verify(permissions).save(eq("ACC-1"), argThat(dto -> dto.getAccountId() == null));
-        verify(permissions).update(eq("ACC-1"), argThat(dto -> dto.getId() == 99 && dto.getAccountId() == null));
 
         call(alice, HttpMethod.PUT, "/api/v1/account-details", "{\"accountId\":\"ACC-2\"}").andExpect(status().isOk());
         verify(accounts).update(eq("ACC-1"), argThat(dto -> dto.getAccountId() == null));
@@ -252,8 +252,6 @@ class AccountFromPrincipalTest {
         call(bob, HttpMethod.PUT, "/api/v1/users/1/roles", "[1]").andExpect(status().isForbidden());
         call(bob, HttpMethod.PUT, "/api/v1/users/2/deactivate", null).andExpect(status().isForbidden());
         call(bob, HttpMethod.PUT, "/api/v1/users/2/activate", null).andExpect(status().isForbidden());
-        call(bob, HttpMethod.POST, "/api/v1/permissions", body).andExpect(status().isForbidden());
-        call(bob, HttpMethod.PUT, "/api/v1/permissions", body).andExpect(status().isForbidden());
         call(bob, HttpMethod.PUT, "/api/v1/account-details", body).andExpect(status().isForbidden());
         verifyNoInteractions(roles, permissions, accounts);
     }

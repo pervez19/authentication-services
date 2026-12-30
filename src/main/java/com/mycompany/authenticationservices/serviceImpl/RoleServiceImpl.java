@@ -59,7 +59,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public RoleEntity createDefaultRoles(String accountId) {
-        Set<PermissionEntity> permissions = permissionService.createDefaultPermissions(accountId);
+        Set<PermissionEntity> permissions = permissionService.getSharedPermissions();
         RoleEntity superAdmin = roleRepository.save(newRole(accountId, RoleEnum.ROLE_SUPER_ADMIN, "Super Admin", permissions));
         roleRepository.save(newRole(accountId, RoleEnum.ROLE_ADMIN, "Admin", permissions));
         return superAdmin;
@@ -174,9 +174,9 @@ public class RoleServiceImpl implements RoleService {
         return findInAccount(accountId, roleId).getPermissions().stream().map(PermissionMapper.entityToDto()::map).toList();
     }
 
-    /** Permissions of the actor's account; those the role does not have yet must be the actor's own (no privilege escalation). */
+    /** Shared permissions or the account's own; those the role does not have yet must be the actor's own (no privilege escalation). */
     private Set<PermissionEntity> findGrantable(RoleEntity role, Collection<Long> permissionIds, AuthenticatedUser actor) {
-        // getPermissionById only finds permissions of this account
+        // getPermissionById does not find another account's permissions
         Set<PermissionEntity> permissions = permissionIds.stream().distinct()
                 .map(id -> permissionService.getPermissionById(actor.getAccountId(), id)).collect(Collectors.toSet());
         if (permissions.stream().anyMatch(permission -> !role.getPermissions().contains(permission) && !actor.hasPermission(permission.getValue()))) {

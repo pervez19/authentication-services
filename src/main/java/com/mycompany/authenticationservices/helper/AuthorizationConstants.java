@@ -3,7 +3,7 @@ package com.mycompany.authenticationservices.helper;
 /**
  * Arguments for {@code @PreAuthorize("hasAnyAuthority(" + X + ")")}.
  * A Super Admin always passes; everyone else needs the permission (the value of a PermissionEntity).
- * These permission values are seeded with add_permission() in db/2026-12-16_accounts-profiles-roles.sql;
+ * These permission values are seeded with add_permission() in the db/ scripts;
  * a new one is added the same way, see db/TEMPLATE_new-feature-permission.sql.
  */
 public interface AuthorizationConstants {
@@ -26,9 +26,6 @@ public interface AuthorizationConstants {
 
     // PermissionRestController
     String READ_PERMISSIONS = SUPER_ADMIN + "'read-permissions'";
-    String CREATE_PERMISSION = SUPER_ADMIN + "'create-permission'";
-    String UPDATE_PERMISSION = SUPER_ADMIN + "'update-permission'";
-    String DELETE_PERMISSION = SUPER_ADMIN + "'delete-permission'";
 
     // AccountDetailsRestController
     String READ_ACCOUNT = SUPER_ADMIN + "'read-account'";

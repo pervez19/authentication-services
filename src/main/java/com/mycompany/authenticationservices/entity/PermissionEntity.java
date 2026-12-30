@@ -19,7 +19,7 @@ public class PermissionEntity extends SoftDeleteModel<Long> implements Serializa
 	@Id
 	@GeneratedValue(strategy = GenerationType.AUTO)
 	private Long id;
-	// Owning account. NULL = template: copied into every new account, never used directly.
+	// NULL = shared: every account sees it and can give it to its roles, none can change it. Otherwise the owning account.
 	@Column(name = "account_id")
 	private String accountId;
 	private String name;

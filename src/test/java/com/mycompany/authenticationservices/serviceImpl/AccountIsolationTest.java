@@ -21,10 +21,12 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -262,6 +264,30 @@ class AccountIsolationTest {
         assertThatThrownBy(() -> userService.deleteById(100L, me)).isInstanceOf(BadRequestException.class);
         verify(users, never()).save(any());
         verify(users, never()).deleteById(any());
+    }
+
+    @Test
+    void superAdminChangesTheirOwnOtherRolesButNotSuperAdminOrAdmin() {
+        RoleEntity owner = role(RoleEnum.ROLE_SUPER_ADMIN).setId(1L);
+        RoleEntity admin = role(RoleEnum.ROLE_ADMIN).setId(2L);
+        RoleEntity editor = role(RoleEnum.ROLE_MODERATOR).setId(3L);
+        UserEntity me = signIn(RoleEnum.ROLE_SUPER_ADMIN).setRoles(new HashSet<>(Set.of(owner)));
+        when(users.findByIdAndAccountId(100L, "ACC-1")).thenReturn(Optional.of(me));
+        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(roles.findAllByIdInAndAccountId(any(), any())).thenAnswer(inv -> {
+            Collection<Long> ids = inv.getArgument(0);
+            return Stream.of(owner, admin, editor).filter(role -> ids.contains(role.getId())).toList();
+        });
+
+        assertThat(userService.setRoles(100L, Set.of(1L, 3L), me).getRoleIds()).containsExactlyInAnyOrder(1L, 3L);
+        assertThatThrownBy(() -> userService.setRoles(100L, Set.of(1L, 2L), me)).isInstanceOf(BadRequestException.class); // add Admin
+        assertThatThrownBy(() -> userService.setRoles(100L, Set.of(3L), me)).isInstanceOf(BadRequestException.class); // drop Super Admin
+        assertThatThrownBy(() -> userService.patchUser(new UserDTO().setRoleIds(List.of(2L)), 100L, me)).isInstanceOf(BadRequestException.class);
+        assertThat(userService.setRoles(100L, Set.of(1L), me).getRoleIds()).containsExactly(1L);
+        verifyNoInteractions(revocation); // stays signed in
+
+        me.getRoles().add(admin);
+        assertThatThrownBy(() -> userService.setRoles(100L, Set.of(1L), me)).isInstanceOf(BadRequestException.class); // drop Admin
     }
 
     @Test

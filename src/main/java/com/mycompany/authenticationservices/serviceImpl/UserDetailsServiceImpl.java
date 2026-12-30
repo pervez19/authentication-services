@@ -182,8 +182,10 @@ public class UserDetailsServiceImpl implements UserService {
             user.setName(newUser.getName().trim());
         }
         if (!ObjectUtils.isEmpty(newUser.getRoleIds())) {
-            checkNotSelf(user, actor, "You cannot change your own roles");
-            addMissingRoles(user, resolveRoles(user.getRoles(), newUser.getRoleIds(), actor));
+            checkCanChangeRoles(user, actor);
+            Set<RoleEntity> wanted = resolveRoles(user.getRoles(), newUser.getRoleIds(), actor);
+            checkOwnAdminRolesUnchanged(user, actor, wanted, user.getRoles()); // PATCH only adds roles
+            addMissingRoles(user, wanted);
         }
         return UserMapper.entityToDto().map(userRepository.save(user));
     }
@@ -209,15 +211,17 @@ public class UserDetailsServiceImpl implements UserService {
     public UserDTO setRoles(Long id, Set<Long> roleIds, AuthenticatedUser actor) {
         UserEntity user = findInAccount(actor.getAccountId(), id);
         checkCanChange(user, actor);
-        checkNotSelf(user, actor, "You cannot change your own roles");
+        checkCanChangeRoles(user, actor);
         Set<RoleEntity> wanted = resolveRoles(user.getRoles(), roleIds, actor);
+        checkOwnAdminRolesUnchanged(user, actor, wanted, wanted);
         if (wanted.stream().noneMatch(role -> role.getCode() == RoleEnum.ROLE_SUPER_ADMIN)) {
             checkNotLastSuperAdmin(user, "The last Super Admin of an account must keep that role");
         }
         boolean lostRole = user.getRoles().removeIf(role -> !hasId(wanted, role.getId()));
         addMissingRoles(user, wanted);
         UserEntity saved = userRepository.save(user);
-        if (lostRole) {
+        // A Super Admin changing their own roles stays signed in: that role already has every permission.
+        if (lostRole && !isSelf(user, actor)) {
             tokenRevocationService.revokeAllTokensOf(user.getEmail()); // issued tokens still carry the old permissions
         }
         return UserMapper.entityToDto().map(saved);
@@ -237,9 +241,36 @@ public class UserDetailsServiceImpl implements UserService {
 
     // Otherwise a user could give themselves more rights, or lock themselves out.
     private static void checkNotSelf(UserEntity user, AuthenticatedUser actor, String message) {
-        if (actor.getId().equals(user.getId())) {
+        if (isSelf(user, actor)) {
             throw new BadRequestException(message);
         }
+    }
+
+    private static boolean isSelf(UserEntity user, AuthenticatedUser actor) {
+        return actor.getId().equals(user.getId());
+    }
+
+    // Only the Super Admin changes their own roles; anyone else could raise their rights or lock themselves out.
+    private static void checkCanChangeRoles(UserEntity user, AuthenticatedUser actor) {
+        if (!actor.hasRole(RoleEnum.ROLE_SUPER_ADMIN)) {
+            checkNotSelf(user, actor, "You cannot change your own roles");
+        }
+    }
+
+    /** On their own account, the Super Admin adds ({@code wanted}) and removes (not in {@code kept}) other roles only. */
+    private static void checkOwnAdminRolesUnchanged(UserEntity user, AuthenticatedUser actor, Set<RoleEntity> wanted, Set<RoleEntity> kept) {
+        if (!isSelf(user, actor)) {
+            return;
+        }
+        boolean added = wanted.stream().anyMatch(role -> isAdminRole(role) && !hasId(user.getRoles(), role.getId()));
+        boolean removed = user.getRoles().stream().anyMatch(role -> isAdminRole(role) && !hasId(kept, role.getId()));
+        if (added || removed) {
+            throw new BadRequestException("You cannot add or remove your own Super Admin or Admin role");
+        }
+    }
+
+    private static boolean isAdminRole(RoleEntity role) {
+        return role.getCode() == RoleEnum.ROLE_SUPER_ADMIN || role.getCode() == RoleEnum.ROLE_ADMIN;
     }
 
     private void checkNotLastSuperAdmin(UserEntity user, String message) {

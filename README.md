@@ -154,7 +154,7 @@ not open the system.
 | Load user from DB | A user deleted or disabled 1 minute ago still holding a valid token |
 | Permission | A user doing what their role does not allow |
 | Account id | A user of ACC-1 reading or changing ACC-2 data |
-| Business rules | An Admin changing the Super Admin; deleting the last Super Admin; assigning the Super Admin role; changing your own roles, deactivating or deleting yourself; giving permissions (directly or through a role) that you do not have |
+| Business rules | An Admin changing the Super Admin; deleting the last Super Admin; deactivating the Super Admin; assigning the Super Admin role; changing your own roles (the Super Admin may, except the Super Admin and Admin roles); deactivating or deleting yourself; giving permissions (directly or through a role) that you do not have |
 
 ---
 

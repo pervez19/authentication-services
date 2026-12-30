@@ -9,7 +9,7 @@ import java.util.List;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class RoleFilter extends CreatedAtFilter {
-    /** true = only the roles created with the account, false = only the roles the account added. Empty = no filter. */
+    /** true = only the shared Super Admin and Admin, false = only the roles the account added. Empty = no filter. */
     private Boolean isDefault;
 
     /** The isDefault values to show. */

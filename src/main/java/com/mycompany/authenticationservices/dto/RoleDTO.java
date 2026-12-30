@@ -22,6 +22,7 @@ import java.util.UUID;
 public class RoleDTO {
     private long id;
     private String name;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY) // set by the server
     @Enumerated(EnumType.STRING)
     private RoleEnum code;
     private String description;

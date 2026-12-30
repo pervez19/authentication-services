@@ -212,7 +212,7 @@ class AccountFromPrincipalTest {
     @Test
     void accountIdAndUserIdInTheBodyAreIgnored() throws Exception {
         UserEntity alice = user(RoleEnum.ROLE_SUPER_ADMIN);
-        String body = "{\"id\":99,\"accountId\":\"ACC-2\",\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"secret123\"}";
+        String body = "{\"id\":99,\"code\":\"ROLE_SUPER_ADMIN\",\"accountId\":\"ACC-2\",\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"secret123\"}";
         when(users.createUser(any(), any())).thenReturn(new UserDTO().setId(7L).setAccountId("ACC-1"));
         when(roles.save(any(), any())).thenReturn(new RoleDTO());
 
@@ -228,7 +228,7 @@ class AccountFromPrincipalTest {
         call(alice, HttpMethod.POST, "/api/v1/roles", body).andExpect(status().isCreated());
         call(alice, HttpMethod.PUT, "/api/v1/roles", body).andExpect(status().isOk());
         call(alice, HttpMethod.POST, "/api/v1/roles/role-permission", "{\"accountId\":\"ACC-2\"}").andExpect(status().isOk());
-        verify(roles).save(eq("ACC-1"), argThat(dto -> dto.getAccountId() == null));
+        verify(roles).save(eq("ACC-1"), argThat(dto -> dto.getAccountId() == null && dto.getCode() == null));
         verify(roles).update(argThat(dto -> dto.getId() == 99 && dto.getAccountId() == null), eq(alice)); // 99 = the role to change
         verify(roles).updateRolePermission(any(), eq(alice));
 
@@ -238,7 +238,7 @@ class AccountFromPrincipalTest {
 
     @Test
     void writesWithoutPermissionAre403ButUsersMayUpdateThemselves() throws Exception {
-        UserEntity bob = user(RoleEnum.ROLE_MODERATOR, "read-roles"); // id 1
+        UserEntity bob = user(RoleEnum.ROLE_CUSTOM, "read-roles"); // id 1
         String body = "{\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"secret123\"}";
 
         call(bob, HttpMethod.PUT, "/api/v1/users/1", body).andExpect(status().isOk());
@@ -258,7 +258,7 @@ class AccountFromPrincipalTest {
 
     @Test
     void missingPermissionIs403ButUsersMayReadThemselves() throws Exception {
-        UserEntity bob = user(RoleEnum.ROLE_MODERATOR, "read-roles"); // id 1
+        UserEntity bob = user(RoleEnum.ROLE_CUSTOM, "read-roles"); // id 1
 
         call(bob, HttpMethod.GET, "/api/v1/roles", null).andExpect(status().isOk());
         call(bob, HttpMethod.GET, "/api/v1/users/1", null).andExpect(status().isOk());

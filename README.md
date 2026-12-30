@@ -88,10 +88,12 @@ A request travels through these layers, top to bottom. Each layer has one job.
   Account "ACC-1"                              Account "ACC-2"
    |                                            |
    +-- Users        alice, bob                  +-- Users        ...
-   +-- Roles        Super Admin, Admin, ...     +-- Roles        ...
+   +-- Custom roles Editor, Reviewer...         +-- Custom roles ...
 
   Permissions (read-users, create-user...) are shared: one list for all accounts, no account can change it.
-  Each account links them to its own roles (role_permission). Super Admin and Admin get all of them at signup.
+  The Super Admin and Admin roles are shared the same way and have every permission.
+  Signing up links the new user to those two roles (user_role); no role or permission is copied.
+  A role an account creates is its own, always has the code ROLE_CUSTOM, and can do only what its permissions allow.
 
   ACC-1 can never see or change anything of ACC-2.
   The person who signs up creates a new account and becomes its Super Admin.
@@ -156,7 +158,7 @@ not open the system.
 | Load user from DB | A user deleted or disabled 1 minute ago still holding a valid token |
 | Permission | A user doing what their role does not allow |
 | Account id | A user of ACC-1 reading or changing ACC-2 data |
-| Business rules | An Admin changing the Super Admin; deleting the last Super Admin; deactivating the Super Admin; assigning the Super Admin role; changing your own roles, deactivating or deleting yourself; giving permissions (directly or through a role) that you do not have |
+| Business rules | An Admin changing the Super Admin; changing the shared Super Admin or Admin role; deleting the last Super Admin; deactivating the Super Admin; assigning the Super Admin role; changing your own roles, deactivating or deleting yourself; giving permissions (directly or through a role) that you do not have |
 
 ---
 
@@ -398,7 +400,7 @@ each environment (local, UAT, production).
 | `search` | - | text contained in name / email (users), name / description (roles), name / value / description (permissions) |
 | `roleId` | - | users only: users who have this role |
 | `enabled` | - | users only: `true` = active, `false` = deactivated |
-| `isDefault` | - | roles only: `true` = created with the account, `false` = added later |
+| `isDefault` | - | roles only: `true` = the shared Super Admin and Admin, `false` = the account's own |
 | `createdAtFrom`, `createdAtTo` | - | users and roles only: created in this period, epoch milliseconds, both included |
 | `isPagedResult` | `true` | `false` returns the whole list as a plain array |
 | `pageNo`, `pageSize` | `0`, `10` | first page is 0; at most 100 per page |

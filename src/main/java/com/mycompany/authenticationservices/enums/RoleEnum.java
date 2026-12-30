@@ -6,12 +6,12 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.stream.Stream;
 
 /**
- * The fixed role types. Every role of an account has one: the account's single Super Admin role is
- * ROLE_SUPER_ADMIN; every other role (the default "Admin" and roles the account creates) is ADMIN or MODERATOR.
+ * The kind of a role. ROLE_SUPER_ADMIN and ROLE_ADMIN are the two roles shared by all accounts; every role an
+ * account creates is ROLE_CUSTOM. That code grants nothing: a custom role can do only what its permissions allow.
  */
 public enum RoleEnum {
     ROLE_ADMIN("ROLE_ADMIN"),
-    ROLE_MODERATOR("ROLE_MODERATOR"),
+    ROLE_CUSTOM("ROLE_CUSTOM"),
     ROLE_SUPER_ADMIN("ROLE_SUPER_ADMIN");
     private String code;
     private RoleEnum(String code) {

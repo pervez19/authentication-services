@@ -107,7 +107,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     @Override
-    @Transactional // account, its default roles and permissions, user and profile: all saved or none
+    @Transactional // account, user and profile: all saved or none
     public UserDTO registration(SignupDTO signupDTO){
         signupDTO.setPassword(passwordEncoder.encode(signupDTO.getPassword()));
         signupDTO.setEmail(StringUtils.trimToEmpty(signupDTO.getEmail()).toLowerCase(Locale.ROOT));
@@ -115,14 +115,14 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new DuplicateException("Email Already exist !!");
         }
 
-        // Signing up registers a new account; the registering user becomes its Super Admin.
+        // Signing up registers a new account; the registering user gets the shared Super Admin and Admin roles.
         // Roles (and an id) sent in the request are ignored: nobody can pick their own privileges.
         String accountId = accountDetailsService.save(new AccountDetailsDTO()).getAccountId();
         UserEntity userEntity = UserMapper.dtoToEntity().map(signupDTO)
                 .setId(null) // always insert: an id from the request must never overwrite an existing user
                 .setAccountId(accountId)
                 .setPassword(signupDTO.getPassword())
-                .setRoles(new HashSet<>(Set.of(roleService.createDefaultRoles(accountId))));
+                .setRoles(roleService.getDefaultRoles());
         UserEntity savedUser = userRepository.save(userEntity);
         userProfileRepository.createFor(savedUser);
         return UserMapper.entityToDto().map(savedUser);

@@ -22,13 +22,13 @@ public class RoleEntity extends SoftDeleteModel<Long> implements Serializable {
 	@GeneratedValue(strategy = GenerationType.AUTO)
 	private Long id;
 
-	// Owning account: roles are never shared between accounts.
-	@Column(name = "account_id", nullable = false)
+	// NULL = shared (Super Admin, Admin): every account can assign it, none can change it. Otherwise the owning account.
+	@Column(name = "account_id")
 	private String accountId;
 
 	private String name;
 
-	// Role type (fixed): SUPER_ADMIN, ADMIN or MODERATOR. Many roles of an account can share ADMIN/MODERATOR.
+	// Set by the server, never by a client: ROLE_CUSTOM for every role an account creates.
 	@NotNull
 	@Enumerated(EnumType.STRING)
 	@Column(length = 150)
@@ -46,7 +46,7 @@ public class RoleEntity extends SoftDeleteModel<Long> implements Serializable {
 	private Set<PermissionEntity> permissions = new HashSet<>();
 
 
-	// The Super Admin and Admin roles created with the account: cannot be deleted, get every new permission.
+	// true for the shared Super Admin and Admin roles: they get every new permission.
 	@Column(name = "is_default", nullable = false)
 	private Boolean isDefault = false;
 }

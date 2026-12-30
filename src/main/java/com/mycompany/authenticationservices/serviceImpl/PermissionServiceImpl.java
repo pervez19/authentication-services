@@ -11,7 +11,6 @@ import com.mycompany.authenticationservices.service.PermissionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
 import java.util.Set;
 
 @Service
@@ -36,10 +35,5 @@ public class PermissionServiceImpl implements PermissionService {
         }
         return ListResultBuilder.build(permissionRepository.search(accountId, filter.searchPattern(), filter.toSort(SORT_FIELDS, "createdAt")),
                 PermissionMapper.entityToDto());
-    }
-
-    @Override
-    public Set<PermissionEntity> getSharedPermissions() {
-        return new HashSet<>(permissionRepository.findAllByAccountIdIsNull());
     }
 }

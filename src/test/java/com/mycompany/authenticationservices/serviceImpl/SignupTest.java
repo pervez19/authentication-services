@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,13 +39,13 @@ class SignupTest {
         when(passwordEncoder.encode(any())).thenReturn("hashed");
         when(userRepository.findByEmail(any())).thenReturn(Optional.empty());
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(roleService.createDefaultRoles("ACC-1"))
-                .thenReturn(new RoleEntity().setCode(RoleEnum.ROLE_SUPER_ADMIN).setAccountId("ACC-1"));
+        when(roleService.getDefaultRoles()).thenReturn(Set.of(
+                new RoleEntity().setId(1L).setCode(RoleEnum.ROLE_SUPER_ADMIN), new RoleEntity().setId(2L).setCode(RoleEnum.ROLE_ADMIN)));
         when(accountDetailsService.save(any())).thenReturn(new AccountDetailsDTO().setAccountId("ACC-1"));
     }
 
     @Test
-    void registrantBecomesSuperAdminOfNewAccount() {
+    void registrantGetsTheSharedSuperAdminAndAdminRoles() {
         SignupDTO signup = new SignupDTO();
         signup.setName("Alice Smith");
         signup.setEmail("Alice@Example.com");
@@ -58,8 +59,7 @@ class SignupTest {
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
         assertThat(saved.getValue().getAccountId()).isEqualTo("ACC-1");
         verify(userProfileRepository).createFor(saved.getValue()); // every new user gets a profile
-        verify(roleService).createDefaultRoles("ACC-1"); // Super Admin + Admin roles of the new account
-        assertThat(created.getRoles()).containsExactly(RoleEnum.ROLE_SUPER_ADMIN);
+        assertThat(created.getRoles()).containsExactlyInAnyOrder(RoleEnum.ROLE_SUPER_ADMIN, RoleEnum.ROLE_ADMIN);
     }
 
     @Test
@@ -78,7 +78,7 @@ class SignupTest {
         verify(userRepository).save(saved.capture());
         assertThat(saved.getValue().getId()).isNull();
         assertThat(saved.getValue().getAccountId()).isEqualTo("ACC-1");
-        assertThat(saved.getValue().getRoles()).extracting(RoleEntity::getCode).containsExactly(RoleEnum.ROLE_SUPER_ADMIN);
+        assertThat(saved.getValue().getRoles()).extracting(RoleEntity::getCode).containsExactlyInAnyOrder(RoleEnum.ROLE_SUPER_ADMIN, RoleEnum.ROLE_ADMIN);
     }
 
     @Test

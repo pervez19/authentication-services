@@ -12,12 +12,11 @@ public class RoleMapper {
         return entity -> fill(new RoleDTO(), entity);
     }
 
-    /** isDefault is not mapped: it is read-only for clients. */
+    /** code and isDefault are not mapped: they are read-only for clients. */
     public EntityDtoMapper<RoleDTO, RoleEntity> dtoToEntity() {
         return dto -> new RoleEntity()
                 .setId(dto.getId())
                 .setName(dto.getName())
-                .setCode(dto.getCode())
                 .setDescription(dto.getDescription())
                 .setWelcomePageURL(dto.getWelcomePageURL());
     }

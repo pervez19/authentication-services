@@ -14,13 +14,13 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-/** Roles of one account; {@code actor} is the signed-in user making the change. */
+/** The shared Super Admin and Admin roles, and the custom roles of one account; {@code actor} is the signed-in user making the change. */
 public interface RoleService {
-    /** Roles of this account with the given ids, for assigning to a user; fails if any is not this account's. */
+    /** Shared roles or this account's, for assigning to a user; fails if any id is another account's. */
     Set<RoleEntity> getForAssignment(String accountId, Collection<Long> roleIds);
 
-    /** Creates the Super Admin and Admin roles of a new account, both with all shared permissions; returns Super Admin. */
-    RoleEntity createDefaultRoles(String accountId);
+    /** The shared Super Admin and Admin roles, for the user who registers an account. */
+    Set<RoleEntity> getDefaultRoles();
 
     RoleDTO save(String accountId, RoleDTO roleDTO);
 
@@ -35,7 +35,7 @@ public interface RoleService {
 
     RolePermissionResponseDTO updateRolePermission(RolePermissionRequestDTO rolePermissionRequestDTO, AuthenticatedUser actor);
 
-    /** Makes these the role's only permissions: missing ones are added, all others removed. Not for the default roles. */
+    /** Makes these the role's only permissions: missing ones are added, all others removed. Not for the shared roles. */
     RolePermissionResponseDTO setPermissions(Long roleId, Set<Long> permissionIds, AuthenticatedUser actor);
 
     List<PermissionDTO> getPermissions(String accountId, Long roleId);

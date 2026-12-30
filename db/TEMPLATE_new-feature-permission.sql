@@ -4,8 +4,8 @@
 --        @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.EXPORT_REPORTS + ")")
 -- 2. Copy this file to db/<yyyy-mm-dd>_<feature>.sql, put one line per permission below, and run it once
 --    BEFORE deploying the code:   psql -U postgres -d db-acl -f <yyyy-mm-dd>_<feature>.sql
--- add_permission() (see 2026-12-31_shared-permissions.sql) adds ONE permission shared by all accounts
--- and links it to each account's default Super Admin and Admin roles.
+-- add_permission() (see 2026-12-31_shared-roles-and-permissions.sql) adds ONE permission shared by all accounts
+-- and links it to the shared Super Admin and Admin roles.
 -- Custom roles do not get it: each account decides that itself. Safe to run twice.
 -- Users see the new permission at their next login / token refresh (tokens carry the authorities).
 

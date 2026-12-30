@@ -13,8 +13,6 @@ import java.util.Optional;
 
 // Shared permissions (account_id NULL) are readable by every account; an account's own ones only by that account.
 public interface PermissionRepository extends JpaRepository<PermissionEntity,Long> {
-    List<PermissionEntity> findAllByAccountIdIsNull();
-
     String SEARCH = """
             select p from permission p
             where (p.accountId is null or p.accountId = :accountId)

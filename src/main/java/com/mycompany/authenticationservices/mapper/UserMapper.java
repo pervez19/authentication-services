@@ -39,6 +39,7 @@ public class UserMapper {
                 .setPermissions(entity.getRoles().isEmpty() ? null : entity.getRoles().stream()
                         .flatMap(role -> role.getPermissions().stream())
                         .map(permission -> permission.getName().toUpperCase())
+                        .distinct() // two roles can have the same permission
                         .toList());
     }
 }

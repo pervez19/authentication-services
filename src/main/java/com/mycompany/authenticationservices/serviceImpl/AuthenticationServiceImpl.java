@@ -3,6 +3,7 @@ package com.mycompany.authenticationservices.serviceImpl;
 
 import com.mycompany.authenticationservices.dto.*;
 import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.entity.UserProfileEntity;
 import com.mycompany.authenticationservices.exception.DuplicateException;
 import com.mycompany.authenticationservices.mapper.*;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
@@ -100,6 +101,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     private LoginResponseDTO issueTokens(UserEntity user, Authentication authentication, long sessionStart) {
         return UserMapper.entityToLoginResponse().map(user)
+                .setImageUrl(userProfileRepository.findByUser(user).map(UserProfileEntity::getImageUrl).orElse(null))
                 .setToken(jwtTokenService.doGenerateToken(authentication))
                 .setTokenDuration(jwtTokenService.getExpirationTime())
                 .setRefreshToken(jwtTokenService.doGenerateRefreshToken(authentication, sessionStart))

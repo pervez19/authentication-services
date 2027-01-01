@@ -2,8 +2,10 @@ package com.mycompany.authenticationservices.mapper;
 
 import com.mycompany.authenticationservices.dto.LoginResponseDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
+import com.mycompany.authenticationservices.dto.UserProfileDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.entity.UserProfileEntity;
 import lombok.experimental.UtilityClass;
 
 @UtilityClass
@@ -19,6 +21,11 @@ public class UserMapper {
                 .setRoleIds(entity.getRoles().stream().map(RoleEntity::getId).toList())
                 .setCreatedAt(entity.getCreatedAt())
                 .setEnabled(entity.isEnabled());
+    }
+
+    public EntityDtoMapper<UserProfileEntity, UserProfileDTO> profileToDto() {
+        return profile -> new UserProfileDTO(profile.getUser().getName(), profile.getUser().getEmail(),
+                profile.getImageUrl(), profile.getBirthDate(), profile.getGender(), profile.getReligion());
     }
 
     /** Account, password and roles are not mapped: callers set the account, encode the password and resolve the roles. */

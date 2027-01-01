@@ -7,8 +7,10 @@ import java.util.stream.Collectors;
 import com.mycompany.authenticationservices.dto.PagedResult;
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
+import com.mycompany.authenticationservices.dto.UserProfileDTO;
 import com.mycompany.authenticationservices.entity.RoleEntity;
 import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.entity.UserProfileEntity;
 import com.mycompany.authenticationservices.enums.RoleEnum;
 import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DataNotFoundException;
@@ -186,6 +188,33 @@ public class UserDetailsServiceImpl implements UserService {
             addMissingRoles(user, resolveRoles(user.getRoles(), newUser.getRoleIds(), actor));
         }
         return UserMapper.entityToDto().map(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public UserProfileDTO getProfile(AuthenticatedUser actor) {
+        return UserMapper.profileToDto().map(findProfile(actor));
+    }
+
+    @Override
+    @Transactional // name and profile: both saved or none
+    public UserProfileDTO updateProfile(UserProfileDTO dto, AuthenticatedUser actor) {
+        if (dto.birthDate() != null && dto.birthDate() > System.currentTimeMillis()) {
+            throw new BadRequestException("Birth date cannot be in the future");
+        }
+        UserProfileEntity profile = findProfile(actor);
+        profile.getUser().setName(dto.name());
+        profile.setImageUrl(dto.imageUrl());
+        profile.setBirthDate(dto.birthDate());
+        profile.setGender(dto.gender());
+        profile.setReligion(dto.religion());
+        userRepository.save(profile.getUser());
+        return UserMapper.profileToDto().map(userProfileRepository.save(profile));
+    }
+
+    private UserProfileEntity findProfile(AuthenticatedUser actor) {
+        UserEntity user = findInAccount(actor.getAccountId(), actor.getId());
+        return userProfileRepository.findByUser(user).orElseGet(() -> userProfileRepository.createFor(user));
     }
 
     @Override

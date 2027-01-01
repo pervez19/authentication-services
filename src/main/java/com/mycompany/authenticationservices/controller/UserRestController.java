@@ -3,6 +3,7 @@ package com.mycompany.authenticationservices.controller;
 import com.mycompany.authenticationservices.dto.Response;
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
+import com.mycompany.authenticationservices.dto.UserProfileDTO;
 import com.mycompany.authenticationservices.filter.UserFilter;
 import com.mycompany.authenticationservices.helper.AuthorizationConstants;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -84,6 +85,17 @@ public class UserRestController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getUser(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable("id") Long id) {
         return ResponseEntity.ok(new Response("success", "User Found", userService.getById(user.getAccountId(), id)));
+    }
+
+    /** Every signed-in user can read and change their own profile; no permission needed. */
+    @GetMapping("/me/profile")
+    public ResponseEntity<?> getProfile(@AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "Profile Found", userService.getProfile(user)));
+    }
+
+    @PutMapping("/me/profile")
+    public ResponseEntity<?> updateProfile(@Valid @RequestBody UserProfileDTO profile, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(new Response("success", "Profile Updated Successfully", userService.updateProfile(profile, user)));
     }
 
     @PreAuthorize("hasAnyAuthority(" + AuthorizationConstants.READ_USERS + ")")

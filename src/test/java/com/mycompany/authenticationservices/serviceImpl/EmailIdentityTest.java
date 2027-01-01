@@ -2,7 +2,11 @@ package com.mycompany.authenticationservices.serviceImpl;
 
 import com.mycompany.authenticationservices.dto.SignupDTO;
 import com.mycompany.authenticationservices.dto.UserDTO;
+import com.mycompany.authenticationservices.dto.UserProfileDTO;
 import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.entity.UserProfileEntity;
+import com.mycompany.authenticationservices.enums.Gender;
+import com.mycompany.authenticationservices.exception.BadRequestException;
 import com.mycompany.authenticationservices.exception.DuplicateException;
 import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.repository.UserRepository;
@@ -108,6 +112,27 @@ class EmailIdentityTest {
         service.deleteById(1L, admin);
         verify(profiles).deleteByUser(alice); // profile removed with the user
         verify(revocation).revokeAllTokensOf("alice@example.com");
+    }
+
+    @Test
+    void userUpdatesOwnProfileButNotTheEmail() {
+        UserProfileEntity profile = new UserProfileEntity();
+        profile.setUser(admin);
+        when(repository.findByIdAndAccountId(99L, "ACC-1")).thenReturn(Optional.of(admin));
+        when(profiles.findByUser(admin)).thenReturn(Optional.of(profile));
+        when(profiles.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        UserProfileDTO saved = service.updateProfile(
+                new UserProfileDTO(" Ada ", "other@example.com", " ", 0L, Gender.FEMALE, null), admin);
+
+        assertThat(saved).isEqualTo(new UserProfileDTO("Ada", "owner@example.com", null, 0L, Gender.FEMALE, null));
+        assertThat(admin.getName()).isEqualTo("Ada");
+    }
+
+    @Test
+    void birthDateInTheFutureIsRejected() {
+        UserProfileDTO profile = new UserProfileDTO("Ada", null, null, System.currentTimeMillis() + 60_000, null, null);
+        assertThatThrownBy(() -> service.updateProfile(profile, admin)).isInstanceOf(BadRequestException.class);
     }
 
     private static UserEntity activeUser(String email) {

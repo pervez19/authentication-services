@@ -3,6 +3,7 @@ package com.mycompany.authenticationservices.serviceImpl;
 import com.mycompany.authenticationservices.dto.LoginDTO;
 import com.mycompany.authenticationservices.dto.LoginResponseDTO;
 import com.mycompany.authenticationservices.entity.UserEntity;
+import com.mycompany.authenticationservices.repository.UserProfileRepository;
 import com.mycompany.authenticationservices.security.JwtTokenService;
 import com.mycompany.authenticationservices.security.JwtTokenServiceTest;
 import com.mycompany.authenticationservices.security.TokenRevocationService;
@@ -27,7 +28,7 @@ class RefreshTokenFlowTest {
     private final UserService userService = mock(UserService.class);
     private final UserEntity alice = new UserEntity().setEmail("alice@example.com").setName("Alice Smith");
     private final AuthenticationServiceImpl service = new AuthenticationServiceImpl(
-            authenticationManager, jwt, revocation, userService, null, null, null, null, null);
+            authenticationManager, jwt, revocation, userService, null, null, null, null, mock(UserProfileRepository.class));
 
     @BeforeEach
     void setUp() {

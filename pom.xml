@@ -91,12 +91,6 @@
 			<artifactId>jjwt-jackson</artifactId>
 			<version>0.11.5</version>
 		</dependency>
-		<!-- checks the service tokens of /internal/**; build it first: cd ../platform-client && mvn install -->
-		<dependency>
-			<groupId>com.mycompany</groupId>
-			<artifactId>platform-client</artifactId>
-			<version>0.0.1-SNAPSHOT</version>
-		</dependency>
 		<!--for Gmail -->
 		<dependency>
 			<groupId>com.google.api-client</groupId>

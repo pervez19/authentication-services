@@ -414,5 +414,3 @@ A page is `{ content, currentPage, pageSize, totalPage, totalRecord }`.
 
 Start in this order: PostgreSQL (`db-acl`, apply [db/](db/) scripts) -> Redis -> `config-server` ->
 `discovery` -> `authentication-services` -> `gateway-services`. Build and test with JDK 17: `./mvnw test`.
-Build [platform-client](../platform-client/README.md) first (`mvn install`): it checks the service tokens of `/internal/v1/users/{id}`,
-which notification-service uses to check that a recipient belongs to the account.
